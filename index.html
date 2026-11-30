@@ -1,0 +1,2392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NEON VICE 6" />
+  <meta name="theme-color" content="#0a041a" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>NEON VICE 6 — 闭环飞跃 · 下车战BOSS · 小初高全科题库</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090318;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Segoe UI", sans-serif;
+      touch-action: none;
+    }
+
+    #game-container { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+    #fx-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity 0.12s ease-out; }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+    #hud.active { display: block; }
+
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; width: 100%; }
+    .hud-panel {
+      background: rgba(12, 7, 30, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.14);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+
+    .score-box { min-width: 150px; }
+    .score-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #67e8f9; }
+    .score-value {
+      font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums;
+      background: linear-gradient(90deg, #fff, #67e8f9);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1.15;
+    }
+    .combo-row { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 11px; font-weight: 700; }
+    .combo-badge { color: #fde047; }
+    .takedown-badge { color: #f472b6; }
+    .car-name-hud { margin-top: 2px; font-size: 10px; color: #94a3b8; font-weight: 700; }
+
+    .hud-top-center { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 400px; flex: 1; }
+    .wanted-box { text-align: center; width: 100%; max-width: 260px; padding: 6px 12px; }
+    .stars-row { display: flex; justify-content: center; gap: 4px; font-size: 18px; line-height: 1; }
+    .star { color: rgba(255, 255, 255, 0.16); transition: transform 0.2s, color 0.2s; }
+    .star.active { color: #facc15; text-shadow: 0 0 10px rgba(250, 204, 21, 0.85); transform: scale(1.1); }
+    .star.flash-red { color: #ef4444; }
+    .star.flash-blue { color: #3b82f6; }
+    .wanted-status { font-size: 10px; color: #cbd5e1; margin-top: 3px; font-weight: 600; }
+
+    .mission-box { width: 100%; max-width: 390px; padding: 6px 12px; border-color: rgba(244, 114, 182, 0.45); text-align: center; }
+    .mission-chapter { font-size: 10px; font-weight: 800; color: #f472b6; }
+    .mission-obj { font-size: 11.5px; font-weight: 700; color: #fff; margin-top: 2px; }
+
+    #boss-hud {
+      width: 100%; max-width: 390px; padding: 7px 12px;
+      border-color: rgba(239, 68, 68, 0.85);
+      background: rgba(45, 6, 20, 0.9);
+      display: none;
+    }
+    #boss-hud.active { display: block; }
+    .boss-title { display: flex; justify-content: space-between; font-size: 11px; font-weight: 900; color: #fca5a5; margin-bottom: 4px; }
+    .boss-bar-track { width: 100%; height: 10px; border-radius: 99px; background: rgba(255,255,255,0.16); overflow: hidden; }
+    #boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ef4444, #f97316, #fde047); transition: width 0.12s linear; }
+
+    #radio-banner {
+      position: fixed; top: 132px; left: 50%; transform: translateX(-50%);
+      z-index: 16; pointer-events: none; max-width: min(92vw, 500px);
+      background: rgba(10, 6, 26, 0.93); border: 1px solid rgba(250, 204, 21, 0.65);
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.25); border-radius: 14px; padding: 10px 15px;
+      opacity: 0; transition: opacity 0.25s ease;
+    }
+    #radio-banner.show { opacity: 1; }
+    .radio-sender { font-size: 10.5px; font-weight: 900; color: #fde047; }
+    .radio-text { font-size: 12px; color: #f1f5f9; margin-top: 3px; line-height: 1.4; }
+    .radio-knowledge { font-size: 11px; color: #67e8f9; margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(103, 232, 249, 0.22); line-height: 1.38; }
+
+    .hud-top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+    .top-actions { display: flex; gap: 5px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(15, 10, 36, 0.84); color: #e2e8f0; font-size: 15px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .icon-btn.study-btn {
+      width: auto; padding: 0 10px; gap: 4px; font-size: 12px;
+      border-color: rgba(74, 222, 128, 0.7); color: #86efac; background: rgba(10, 36, 26, 0.86);
+    }
+    .icon-btn.foot-btn {
+      width: auto; padding: 0 11px; gap: 4px; font-size: 12px;
+      border-color: rgba(250, 204, 21, 0.8); color: #fde047; background: rgba(46, 30, 8, 0.88);
+    }
+    .icon-btn:active { transform: scale(0.92); background: rgba(56, 189, 248, 0.32); }
+
+    .minimap-wrap {
+      position: relative; width: 124px; height: 124px; border-radius: 50%; overflow: hidden;
+      border: 2px solid rgba(56, 189, 248, 0.65); box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
+      background: rgba(8, 5, 22, 0.9);
+    }
+    #minimap-canvas { width: 100%; height: 100%; display: block; }
+
+    .weapon-bar {
+      position: fixed; left: max(12px, env(safe-area-inset-left)); top: 108px;
+      display: flex; flex-direction: column; gap: 5px; pointer-events: auto; z-index: 13;
+    }
+    .weapon-chip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-width: 122px; padding: 5px 9px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(12, 7, 30, 0.74);
+      color: #cbd5e1; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .weapon-chip.active { border-color: #f472b6; background: rgba(236, 72, 153, 0.28); color: #fff; }
+    .weapon-ammo { font-size: 10px; color: #67e8f9; font-variant-numeric: tabular-nums; }
+
+    #room-prompt { position: fixed; bottom: 136px; left: 50%; transform: translateX(-50%); z-index: 16; pointer-events: auto; display: none; }
+    #room-prompt.show { display: block; }
+    .room-btn {
+      padding: 10px 18px; border-radius: 99px; border: 2px solid #4ade80;
+      background: rgba(10, 26, 20, 0.92); color: #86efac; font-size: 13px; font-weight: 900;
+      box-shadow: 0 0 22px rgba(74, 222, 128, 0.5); cursor: pointer;
+    }
+
+    #event-toast {
+      position: fixed; top: 32%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+      z-index: 15; pointer-events: none; font-size: clamp(18px, 3.2vw, 30px); font-weight: 900;
+      letter-spacing: 1.5px; text-align: center; opacity: 0; transition: opacity 0.2s, transform 0.2s;
+      text-shadow: 0 0 18px rgba(236, 72, 153, 0.9), 0 2px 10px rgba(0, 0, 0, 0.85); color: #fff; white-space: nowrap;
+    }
+    #event-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    .hud-bottom-center {
+      position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%;
+      transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
+      gap: 4px; min-width: 215px; pointer-events: none;
+    }
+    .speed-readout { display: flex; align-items: baseline; gap: 5px; }
+    #speed-num {
+      font-size: clamp(26px, 4.2vw, 38px); font-weight: 900; font-style: italic;
+      font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 14px rgba(56, 189, 248, 0.85); line-height: 1;
+    }
+    .speed-unit { font-size: 11px; font-weight: 800; color: #38bdf8; }
+    .zone-pill { font-size: 10.5px; font-weight: 700; color: #fde047; text-align: center; }
+    .cp-target-pill { font-size: 10px; color: #67e8f9; font-weight: 700; }
+    .bars-stack { width: 170px; display: flex; flex-direction: column; gap: 4px; }
+    .bar-row { display: flex; align-items: center; gap: 6px; }
+    .bar-tag { font-size: 10px; font-weight: 800; width: 28px; color: #cbd5e1; text-align: right; }
+    .bar-track { flex: 1; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+    .bar-fill { height: 100%; width: 100%; border-radius: 99px; transition: width 0.08s linear; }
+    #nitro-fill { background: linear-gradient(90deg, #06b6d4, #a855f7, #ec4899); }
+    #hp-fill { background: linear-gradient(90deg, #22c55e, #4ade80); }
+
+    /* Touch Controls */
+    #touch-controls { position: fixed; inset: 0; pointer-events: none; z-index: 12; display: none; }
+    #touch-controls.active { display: block; }
+    .steer-pad {
+      position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom));
+      width: clamp(160px, 24vw, 224px); height: clamp(86px, 12.5vw, 108px); border-radius: 24px;
+      background: rgba(15, 10, 38, 0.54); border: 2px solid rgba(56, 189, 248, 0.45);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      pointer-events: auto; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; touch-action: none;
+    }
+    .steer-arrow { font-size: 24px; font-weight: 900; color: rgba(103, 232, 249, 0.6); pointer-events: none; }
+    #steer-knob {
+      position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
+      transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 35%, #67e8f9, #0284c7);
+      border: 2px solid #e0f2fe; box-shadow: 0 0 18px rgba(56, 189, 248, 0.75); pointer-events: none;
+    }
+
+    .right-controls {
+      position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+      display: grid; grid-template-columns: repeat(3, clamp(58px, 8.2vw, 76px));
+      grid-template-rows: repeat(2, clamp(58px, 8.2vw, 74px)); gap: 8px; pointer-events: auto; touch-action: none;
+    }
+    .ctrl-btn {
+      border-radius: 16px; border: 2px solid rgba(255, 255, 255, 0.28); background: rgba(15, 10, 38, 0.62);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; font-weight: 800; font-size: 12px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; touch-action: none;
+    }
+    .ctrl-btn .ctrl-icon { font-size: 18px; line-height: 1; }
+    .ctrl-btn.fire { grid-row: span 2; border-color: rgba(244, 114, 182, 0.85); background: rgba(157, 23, 77, 0.45); }
+    .ctrl-btn.fire.pressed { background: rgba(236, 72, 153, 0.85); transform: scale(0.94); }
+    .ctrl-btn.gas { border-color: rgba(74, 222, 128, 0.65); }
+    .ctrl-btn.gas.pressed { background: rgba(34, 197, 94, 0.6); transform: scale(0.94); }
+    .ctrl-btn.brake { border-color: rgba(248, 113, 113, 0.65); }
+    .ctrl-btn.brake.pressed { background: rgba(239, 68, 68, 0.6); transform: scale(0.94); }
+    .ctrl-btn.drift { border-color: rgba(250, 204, 21, 0.65); }
+    .ctrl-btn.drift.pressed { background: rgba(234, 179, 8, 0.6); transform: scale(0.94); }
+    .ctrl-btn.nitro { border-color: rgba(56, 189, 248, 0.75); }
+    .ctrl-btn.nitro.pressed { background: linear-gradient(135deg, rgba(6, 182, 212, 0.75), rgba(168, 85, 247, 0.78)); transform: scale(0.94); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 12px;
+      background: radial-gradient(circle at 50% 35%, rgba(88, 28, 135, 0.55), rgba(7, 3, 20, 0.92));
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal-card {
+      width: 100%; max-width: 760px; max-height: 94vh; overflow-y: auto;
+      background: rgba(13, 8, 32, 0.95); border: 1px solid rgba(236, 72, 153, 0.45);
+      box-shadow: 0 0 40px rgba(236, 72, 153, 0.22); border-radius: 22px; padding: 18px 20px; text-align: center;
+    }
+
+    .brand-tag {
+      display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 2px; padding: 4px 12px;
+      border-radius: 99px; background: rgba(236, 72, 153, 0.16); border: 1px solid rgba(236, 72, 153, 0.5);
+      color: #f472b6; margin-bottom: 6px;
+    }
+    .game-title {
+      font-size: clamp(26px, 4.6vw, 40px); font-weight: 900; font-style: italic; letter-spacing: 2px; line-height: 1.05;
+      background: linear-gradient(90deg, #67e8f9 0%, #f472b6 55%, #fde047 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .subtitle { font-size: 11.5px; color: #cbd5e1; margin-top: 4px; margin-bottom: 10px; }
+    .section-heading { font-size: 11px; font-weight: 800; color: #67e8f9; text-align: left; margin: 9px 0 5px; }
+
+    /* Grade Selector */
+    .grade-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .grade-btn {
+      padding: 9px 10px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.04); color: #cbd5e1; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .grade-btn.selected { border-color: #4ade80; background: rgba(34, 197, 94, 0.2); color: #fff; box-shadow: 0 0 14px rgba(74, 222, 128, 0.28); }
+
+    .story-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+    .story-card {
+      background: rgba(255, 255, 255, 0.04); border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px; padding: 8px 10px; text-align: left; cursor: pointer;
+    }
+    .story-card.selected { border-color: #f472b6; background: rgba(236, 72, 153, 0.16); }
+    .story-badge { font-size: 9.5px; font-weight: 800; color: #fde047; }
+    .story-title { font-size: 12px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .story-brief-box {
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 11px; padding: 7px 12px; text-align: left; font-size: 11px; color: #e2e8f0; line-height: 1.4; margin-bottom: 9px;
+    }
+    .story-brief-box strong { color: #67e8f9; }
+
+    .car-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 9px; }
+    .car-card {
+      background: rgba(255, 255, 255, 0.04); border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px; padding: 7px 8px; cursor: pointer; text-align: left;
+    }
+    .car-card.selected { border-color: #38bdf8; background: rgba(56, 189, 248, 0.15); }
+    .car-swatch { height: 4px; border-radius: 99px; margin-bottom: 4px; }
+    .car-name { font-size: 11.5px; font-weight: 800; color: #fff; }
+    .car-role { font-size: 9.5px; color: #94a3b8; }
+
+    .slider-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px; padding: 7px 14px; margin-bottom: 10px; font-size: 12px; font-weight: 700;
+    }
+    .slider-row input[type="range"] { flex: 1; accent-color: #38bdf8; cursor: pointer; }
+    .slider-val { min-width: 44px; text-align: right; color: #67e8f9; }
+
+    .btn-primary {
+      width: 100%; padding: 12px 18px; border: none; border-radius: 14px; font-size: 15px; font-weight: 900;
+      letter-spacing: 1px; color: #090318; background: linear-gradient(90deg, #22d3ee, #f472b6, #fde047); cursor: pointer;
+    }
+    .btn-secondary {
+      padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.06); color: #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    /* Quiz Modal */
+    .tab-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab-btn {
+      flex: 1; padding: 9px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.05); color: #cbd5e1; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .tab-btn.active { border-color: #38bdf8; background: rgba(56,189,248,0.22); color: #fff; }
+    .quiz-box {
+      text-align: left; background: rgba(255,255,255,0.04); border: 1px solid rgba(56,189,248,0.35);
+      border-radius: 14px; padding: 14px; margin-bottom: 12px;
+    }
+    .quiz-meta { font-size: 11px; color: #fde047; font-weight: 800; margin-bottom: 5px; }
+    .quiz-landmark { font-size: 12px; color: #67e8f9; margin-bottom: 8px; font-weight: 700; }
+    .quiz-q { font-size: 15px; font-weight: 800; color: #fff; line-height: 1.45; margin-bottom: 12px; }
+    .quiz-opts { display: flex; flex-direction: column; gap: 8px; }
+    .quiz-opt {
+      text-align: left; padding: 10px 14px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(15, 23, 42, 0.78); color: #f1f5f9; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .quiz-opt.correct { border-color: #4ade80; background: rgba(34, 197, 94, 0.32); color: #bbf7d0; }
+    .quiz-opt.wrong { border-color: #ef4444; background: rgba(239, 68, 68, 0.28); color: #fecaca; }
+    .quiz-explain {
+      margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(56,189,248,0.12);
+      font-size: 13px; font-weight: 700; color: #bae6fd; line-height: 1.45; display: none;
+    }
+
+    .kb-list { max-height: 44vh; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; text-align: left; }
+    .kb-item { padding: 9px 12px; border-radius: 11px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); font-size: 12px; line-height: 1.4; }
+    .kb-item.mastered { border-color: rgba(74, 222, 128, 0.5); background: rgba(34, 197, 94, 0.08); }
+    .kb-item-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: #fde047; margin-bottom: 3px; }
+
+    .tips-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; font-size: 10px; color: #94a3b8; }
+    .tip-pill { padding: 3px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
+    .stats-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 18px; }
+    .summary-item { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 10px 8px; }
+    .summary-item .val { font-size: 20px; font-weight: 900; color: #67e8f9; }
+    .summary-item .lbl { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 10px; }
+    .modal-actions > button { flex: 1; }
+    .record-line { margin-top: 6px; font-size: 11.5px; color: #fde047; font-weight: 700; }
+
+    @media (max-width: 680px) {
+      .car-grid, .story-grid { grid-template-columns: repeat(2, 1fr); }
+      .minimap-wrap { width: 92px; height: 92px; }
+      .weapon-bar { top: auto; bottom: 126px; flex-direction: row; flex-wrap: wrap; max-width: 210px; }
+      .weapon-chip { min-width: 94px; padding: 4px 7px; }
+      .hud-bottom-center { bottom: 134px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+  </div>
+  <div id="fx-overlay"></div>
+  <div id="event-toast">OK!</div>
+
+  <div id="radio-banner">
+    <div class="radio-sender" id="radio-sender">VEX · 加密电台</div>
+    <div class="radio-text" id="radio-text">准备出发！</div>
+    <div class="radio-knowledge" id="radio-knowledge"></div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-panel score-box">
+        <div class="score-label">SCORE</div>
+        <div class="score-value" id="score-val">0</div>
+        <div class="combo-row">
+          <span class="combo-badge" id="combo-val">x1.0</span>
+          <span class="takedown-badge" id="takedown-val">击毁 0</span>
+        </div>
+        <div class="car-name-hud" id="car-name-hud">VICE GT-6 · 驾驶中</div>
+      </div>
+
+      <div class="hud-top-center">
+        <div class="hud-panel wanted-box">
+          <div class="stars-row" id="stars-row">
+            <span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span>
+          </div>
+          <div class="wanted-status" id="wanted-text">自由探索 · 每过3关触发剧情BOSS</div>
+        </div>
+        <div class="hud-panel mission-box">
+          <div class="mission-chapter" id="mission-chapter">第 1 阶段</div>
+          <div class="mission-obj" id="mission-obj">识别 3 个 Checkpoint 触发小 BOSS (0/3)</div>
+        </div>
+        <div class="hud-panel" id="boss-hud">
+          <div class="boss-title"><span id="boss-name-label">☠️ BOSS</span><span id="boss-hp-text">100%</span></div>
+          <div class="boss-bar-track"><div id="boss-hp-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="top-actions">
+          <button class="icon-btn foot-btn" id="btn-toggle-foot" title="下车步行打BOSS / 上车驾驶 (T)">🚶 下车</button>
+          <button class="icon-btn study-btn" id="btn-study" title="全科题库图鉴 (K)">📚 <span id="kb-count-hud">0</span></button>
+          <button class="icon-btn" id="btn-swap-car" title="切换车型 (V)">🚗</button>
+          <button class="icon-btn" id="btn-cam" title="切换视角 (C)">🎥</button>
+          <button class="icon-btn" id="btn-quality" title="切换画质">⚡</button>
+          <button class="icon-btn" id="btn-mute" title="开关音效 (M)">🔊</button>
+          <button class="icon-btn" id="btn-pause" title="暂停与设置 (P)">⏸</button>
+        </div>
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="150" height="150"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="weapon-bar" id="weapon-bar">
+      <button class="weapon-chip active" data-weapon="0"><span>🔫 脉冲机枪</span><span class="weapon-ammo" id="ammo-0">∞</span></button>
+      <button class="weapon-chip" data-weapon="1"><span>🚀 追踪导弹</span><span class="weapon-ammo" id="ammo-1">16</span></button>
+      <button class="weapon-chip" data-weapon="2"><span>⚡ EMP震荡</span><span class="weapon-ammo" id="ammo-2">8</span></button>
+      <button class="weapon-chip" data-weapon="3"><span>💣 霓虹地雷</span><span class="weapon-ammo" id="ammo-3">12</span></button>
+    </div>
+
+    <div id="room-prompt">
+      <button class="room-btn" id="btn-room-action">🚪 进入房间 (G)</button>
+    </div>
+
+    <div class="hud-panel hud-bottom-center">
+      <div class="speed-readout">
+        <span id="speed-num">0</span>
+        <span class="speed-unit" id="speed-unit">KM/H</span>
+      </div>
+      <div class="zone-pill" id="zone-pill">霓虹都市 CBD · 海拔 0m</div>
+      <div class="cp-target-pill" id="cp-target-pill">目标地标：CBD 穿楼隧道</div>
+      <div class="bars-stack">
+        <div class="bar-row">
+          <span class="bar-tag" id="bar1-tag">氮气</span>
+          <div class="bar-track"><div class="bar-fill" id="nitro-fill"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="bar-tag">耐久</span>
+          <div class="bar-track"><div class="bar-fill" id="hp-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- iPad Multi-Touch Controls -->
+  <div id="touch-controls">
+    <div class="steer-pad" id="steer-pad">
+      <span class="steer-arrow">◀</span>
+      <div id="steer-knob"></div>
+      <span class="steer-arrow">▶</span>
+    </div>
+    <div class="right-controls">
+      <button class="ctrl-btn fire" id="btn-fire"><span class="ctrl-icon">🎯</span><span>开火</span></button>
+      <button class="ctrl-btn drift" id="btn-drift"><span class="ctrl-icon">🔥</span><span id="lbl-drift">漂移</span></button>
+      <button class="ctrl-btn nitro" id="btn-nitro"><span class="ctrl-icon">⚡</span><span id="lbl-nitro">氮气</span></button>
+      <button class="ctrl-btn brake" id="btn-brake"><span class="ctrl-icon">🛑</span><span id="lbl-brake">刹车</span></button>
+      <button class="ctrl-btn gas" id="btn-gas"><span class="ctrl-icon">🚀</span><span id="lbl-gas">油门</span></button>
+    </div>
+  </div>
+
+  <!-- Start Modal -->
+  <div class="modal-backdrop" id="start-modal">
+    <div class="modal-card">
+      <div class="brand-tag">OPEN WORLD 6.0 · 闭环飞跃 · 下车战BOSS · 小初高全科题库</div>
+      <h1 class="game-title">NEON VICE 6</h1>
+      <p class="subtitle">河流湖泊山脉真实隔断 · 超宽易上高架匝道 · 公园闭环飞包 · 每过3关剧情触发BOSS（可下车灵活作战）</p>
+
+      <div class="section-heading">1. 选择题库年级（所有科目随机抽取 · 答对直接OK · 答错显示正确答案）</div>
+      <div class="grade-row" id="grade-row">
+        <button class="grade-btn" data-grade="elem">🎒 小学全科</button>
+        <button class="grade-btn selected" data-grade="mid">📘 初中全科</button>
+        <button class="grade-btn" data-grade="high">🎓 高中全科</button>
+      </div>
+
+      <div class="section-heading">2. 选择剧情线（每经过 3 个 Checkpoint 自动触发剧情小 BOSS / 终极 BOSS）</div>
+      <div class="story-grid" id="story-grid">
+        <div class="story-card selected" data-story="0">
+          <div class="story-badge">剧情线 A</div>
+          <div class="story-title">《午夜极速突围》</div>
+        </div>
+        <div class="story-card" data-story="1">
+          <div class="story-badge">剧情线 B</div>
+          <div class="story-title">《六域山河纵横》</div>
+        </div>
+        <div class="story-card" data-story="2">
+          <div class="story-badge">剧情线 C</div>
+          <div class="story-title">《绿水青山守护》</div>
+        </div>
+      </div>
+      <div class="story-brief-box" id="story-brief-box"></div>
+
+      <div class="section-heading">3. 选择初始战车</div>
+      <div class="car-grid" id="car-grid">
+        <div class="car-card selected" data-car="0"><div class="car-swatch" style="background:linear-gradient(90deg,#ff2a85,#00f0ff);"></div><div class="car-name">VICE GT-6</div><div class="car-role">均衡霓虹超跑</div></div>
+        <div class="car-card" data-car="1"><div class="car-swatch" style="background:linear-gradient(90deg,#facc15,#f97316);"></div><div class="car-name">MIAMI DRIFT</div><div class="car-role">宽体甩尾之王</div></div>
+        <div class="car-card" data-car="2"><div class="car-swatch" style="background:linear-gradient(90deg,#38bdf8,#a855f7);"></div><div class="car-name">CYBER RAM</div><div class="car-role">重装破盾战车</div></div>
+        <div class="car-card" data-car="3"><div class="car-swatch" style="background:linear-gradient(90deg,#a855f7,#ec4899);"></div><div class="car-name">PHANTOM X</div><div class="car-role">隐形极速概念车</div></div>
+        <div class="car-card" data-car="4"><div class="car-swatch" style="background:linear-gradient(90deg,#ef4444,#3b82f6);"></div><div class="car-name">INTERCEPTOR</div><div class="car-role">黑化警用拦截车</div></div>
+        <div class="car-card" data-car="5"><div class="car-swatch" style="background:linear-gradient(90deg,#22c55e,#fde047);"></div><div class="car-name">APEX MONSTER</div><div class="car-role">山地草原越野王</div></div>
+      </div>
+
+      <div class="slider-row">
+        <span>🎮 转向灵敏度</span>
+        <input type="range" id="steer-slider-start" min="0.35" max="1.5" step="0.05" value="0.75" />
+        <span class="slider-val" id="steer-val-start">0.75x</span>
+      </div>
+
+      <button class="btn-primary" id="btn-start">立即发车 · START</button>
+      <div class="record-line" id="best-record">历史最高分：0</div>
+
+      <div class="tips-strip">
+        <span class="tip-pill">点右上 🚶 下车（键盘 T）即可步行灵活走位 + 自动锁敌打 BOSS！</span>
+        <span class="tip-pill">河流/大湖不可涉水，请走跨河大桥或 14m 宽体高架匝道畅行六域！</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiz & Knowledge Modal -->
+  <div class="modal-backdrop hidden" id="study-modal">
+    <div class="modal-card" style="max-width: 620px;">
+      <div class="brand-tag" id="study-modal-tag">CHECKPOINT 知识闯关</div>
+      <h2 class="game-title" id="study-modal-title" style="font-size: 26px;">全科随机答题</h2>
+      <p class="subtitle" id="study-modal-sub">答对直接 OK 得分，答错显示正确答案！</p>
+
+      <div class="tab-row">
+        <button class="tab-btn active" id="tab-quiz">⚡ 答题闯关</button>
+        <button class="tab-btn" id="tab-encyclopedia">📖 当前年级题库 (<span id="kb-progress-text">0</span>)</button>
+      </div>
+
+      <div id="pane-quiz">
+        <div class="quiz-box">
+          <div class="quiz-meta" id="quiz-meta">初中 · 物理</div>
+          <div class="quiz-landmark" id="quiz-landmark"></div>
+          <div class="quiz-q" id="quiz-q">题目加载中...</div>
+          <div class="quiz-opts" id="quiz-opts"></div>
+          <div class="quiz-explain" id="quiz-explain"></div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="btn-next-quiz">换一题</button>
+          <button class="btn-primary" id="btn-close-study-1">继续游戏</button>
+        </div>
+      </div>
+
+      <div id="pane-encyclopedia" style="display: none;">
+        <div class="kb-list" id="kb-list"></div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="btn-close-study-2">继续游戏</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div class="modal-backdrop hidden" id="pause-modal">
+    <div class="modal-card" style="max-width: 440px;">
+      <div class="brand-tag">PAUSED & SETTINGS</div>
+      <h2 class="game-title" style="font-size: 30px;">暂停与设置</h2>
+      <div class="section-heading">切换题目年级</div>
+      <div class="grade-row" id="grade-row-pause">
+        <button class="grade-btn" data-grade="elem">小学</button>
+        <button class="grade-btn selected" data-grade="mid">初中</button>
+        <button class="grade-btn" data-grade="high">高中</button>
+      </div>
+      <div class="slider-row">
+        <span>转向灵敏度</span>
+        <input type="range" id="steer-slider-pause" min="0.35" max="1.5" step="0.05" value="0.75" />
+        <span class="slider-val" id="steer-val-pause">0.75x</span>
+      </div>
+      <div class="modal-actions"><button class="btn-primary" id="btn-resume">继续游戏</button></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="btn-reset-car">重置位置 (R)</button>
+        <button class="btn-secondary" id="btn-restart-from-pause">返回选车</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="modal-backdrop hidden" id="gameover-modal">
+    <div class="modal-card" style="max-width: 460px;">
+      <div class="brand-tag" id="gameover-tag">WRECKED</div>
+      <h2 class="game-title" id="gameover-title" style="font-size: 34px;">耐久耗尽</h2>
+      <p class="subtitle" id="gameover-sub">调整状态再来一局！</p>
+      <div class="stats-summary">
+        <div class="summary-item"><div class="val" id="final-score">0</div><div class="lbl">本局得分</div></div>
+        <div class="summary-item"><div class="val" id="final-takedowns">0</div><div class="lbl">击毁敌人</div></div>
+        <div class="summary-item"><div class="val" id="final-checkpoints">0</div><div class="lbl">答对过关</div></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-play-again">再来一局</button>
+        <button class="btn-secondary" id="btn-back-menu">切换战车</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. THREE-TIER MULTI-SUBJECT QUESTION BANKS (小学 / 初中 / 高中 — ALL SUBJECTS!)
+    // =========================================================================
+    const QUESTION_BANKS = {
+      elem: [
+        { id: 'e1', subj: '小学数学', q: '一个正方形边长是 6 厘米，它的周长是多少厘米？', opts: ['24 厘米', '36 厘米', '12 厘米'], ans: 0 },
+        { id: 'e2', subj: '小学数学', q: '小明以每小时 60 千米的速度坐车，3 小时能行驶多少千米？', opts: ['180 千米', '20 千米', '63 千米'], ans: 0 },
+        { id: 'e3', subj: '小学语文', q: '“春眠不觉晓，处处闻啼鸟”的作者是唐代哪位诗人？', opts: ['孟浩然', '李白', '杜甫'], ans: 0 },
+        { id: 'e4', subj: '小学语文', q: '成语“画蛇添足”比喻什么意思？', opts: ['做了多余的事反而不恰当', '画画技术非常高超', '速度非常快'], ans: 0 },
+        { id: 'e5', subj: '小学科学', q: '植物制造养料（光合作用）主要依靠哪个器官？', opts: ['绿色的叶子', '坚硬的树皮', '地下的石头'], ans: 0 },
+        { id: 'e6', subj: '小学科学', q: '在标准大气压下，水结成冰的温度是多少摄氏度？', opts: ['0℃', '100℃', '37℃'], ans: 0 },
+        { id: 'e7', subj: '小学英语', q: '英文单词 "Bridge" 对应的中文意思是？', opts: ['桥梁', '草原', '火箭'], ans: 0 },
+        { id: 'e8', subj: '小学英语', q: '下面哪个英文单词表示“星期三”？', opts: ['Wednesday', 'Tuesday', 'Thursday'], ans: 0 },
+        { id: 'e9', subj: '小学地理', q: '中国的首都是哪座城市？', opts: ['北京', '上海', '广州'], ans: 0 },
+        { id: 'e10', subj: '小学科学', q: '太阳系中距离地球最近的恒星是？', opts: ['太阳', '月球', '火星'], ans: 0 },
+        { id: 'e11', subj: '小学数学', q: '一个三角形的内角和是多少度？', opts: ['180°', '90°', '360°'], ans: 0 },
+        { id: 'e12', subj: '小学语文', q: '“飞流直下三千尺，疑是银河落九天”描写的是哪座名山的瀑布？', opts: ['庐山', '泰山', '黄山'], ans: 0 }
+      ],
+      mid: [
+        { id: 'm1', subj: '初中物理', q: '汽车沿斜坡匀速开上 12 米高架时，重力势能会如何变化？', opts: ['不断增大', '不断减小', '保持不变'], ans: 0 },
+        { id: 'm2', subj: '初中物理', q: '电磁波在真空中的传播速度大约是多少？', opts: ['3×10⁸ m/s', '340 m/s', '3×10⁵ m/s'], ans: 0 },
+        { id: 'm3', subj: '初中化学', q: '霓虹灯充入稀有气体通电发光，这一过程属于什么变化？', opts: ['物理变化', '化学变化', '中和反应'], ans: 0 },
+        { id: 'm4', subj: '初中化学', q: '空气中体积分数最大的气体是？', opts: ['氮气（约78%）', '氧气（约21%）', '二氧化碳'], ans: 0 },
+        { id: 'm5', subj: '初中数学', q: '直角三角形两直角边为 5 和 12，斜边长是多少？', opts: ['13', '17', '10'], ans: 0 },
+        { id: 'm6', subj: '初中数学', q: '抛物线 y = ax² + bx + c 开口向下时，a 满足什么条件？', opts: ['a < 0', 'a > 0', 'a = 0'], ans: 0 },
+        { id: 'm7', subj: '初中地理', q: '在等高线地形图上，等高线密集的地方说明？', opts: ['坡度较陡', '坡度平缓', '一定是湖泊'], ans: 0 },
+        { id: 'm8', subj: '初中地理', q: '我国以蒙古包与温带草原闻名的地形区是？', opts: ['内蒙古高原', '长江中下游平原', '四川盆地'], ans: 0 },
+        { id: 'm9', subj: '初中历史', q: '西汉时期两次出使西域、开辟陆上丝绸之路的是？', opts: ['张骞', '郑和', '鉴真'], ans: 0 },
+        { id: 'm10', subj: '初中历史', q: '隋朝设计建造著名敞肩石拱桥“赵州桥”的工匠是？', opts: ['李春', '李冰', '毕昇'], ans: 0 },
+        { id: 'm11', subj: '初中生物', q: '绿色植物光合作用吸收和释放的主要气体分别是？', opts: ['吸收二氧化碳，释放氧气', '吸收氧气，释放二氧化碳', '只吸收氮气'], ans: 0 },
+        { id: 'm12', subj: '初中生物', q: '生态系统中，分解动植物遗体的腐生细菌和真菌属于？', opts: ['分解者', '生产者', '消费者'], ans: 0 },
+        { id: 'm13', subj: '初中语文', q: '“先天下之忧而忧，后天下之乐而乐”出自哪位名家的《岳阳楼记》？', opts: ['范仲淹', '欧阳修', '苏轼'], ans: 0 },
+        { id: 'm14', subj: '初中英语', q: '短语 "look forward to" 后面接动词时应该用什么形式？', opts: ['动名词 (-ing)', '动词原形', '过去分词'], ans: 0 }
+      ],
+      high: [
+        { id: 'h1', subj: '高中物理', q: '根据牛顿第二定律 F = ma，质量 1500 kg 的赛车获得 4 m/s² 加速度需要多大合外力？', opts: ['6000 N', '375 N', '1504 N'], ans: 0 },
+        { id: 'h2', subj: '高中物理', q: '物体做匀速圆周运动时，向心加速度的方向始终指向？', opts: ['圆心', '切线前进方向', '背离圆心方向'], ans: 0 },
+        { id: 'h3', subj: '高中化学', q: '1 mol 任何气体在标准状况（0℃，101 kPa）下的体积约是多少？', opts: ['22.4 L', '11.2 L', '6.02 L'], ans: 0 },
+        { id: 'h4', subj: '高中化学', q: '原电池工作时，发生氧化反应、失去电子的是哪一极？', opts: ['负极', '正极', '两极同时'], ans: 0 },
+        { id: 'h5', subj: '高中数学', q: '函数 f(x) = x³ 的导函数 f\'(x) 是？', opts: ['3x²', 'x²', '3x'], ans: 0 },
+        { id: 'h6', subj: '高中数学', q: '已知 sin(π/6) 的值是？', opts: ['1/2', '√3/2', '√2/2'], ans: 0 },
+        { id: 'h7', subj: '高中生物', q: '真核细胞进行有氧呼吸的主要场所是？', opts: ['线粒体', '核糖体', '高尔基体'], ans: 0 },
+        { id: 'h8', subj: '高中生物', q: 'DNA 双螺旋结构中，腺嘌呤（A）与哪种碱基互补配对？', opts: ['胸腺嘧啶（T）', '鸟嘌呤（G）', '胞嘧啶（C）'], ans: 0 },
+        { id: 'h9', subj: '高中历史', q: '标志中国新民主主义革命开端的历史事件是？', opts: ['1919 年五四运动', '1911 年辛亥革命', '1898 年戊戌变法'], ans: 0 },
+        { id: 'h10', subj: '高中地理', q: '受地转偏向力影响，北半球水平运动的物体会向哪个方向偏转？', opts: ['向右偏转', '向左偏转', '不偏转'], ans: 0 },
+        { id: 'h11', subj: '高中语文', q: '“大江东去，浪淘尽，千古风流人物”所属的词牌名是？', opts: ['念奴娇', '水调歌头', '沁园春'], ans: 0 },
+        { id: 'h12', subj: '高中英语', q: '在定语从句中，当先行词既有人又有物时，关系代词通常用？', opts: ['that', 'who', 'which'], ans: 0 }
+      ]
+    };
+
+    const GRADE_LABELS = { elem: '小学', mid: '初中', high: '高中' };
+
+    // =========================================================================
+    // 2. 10 CURATED CHECKPOINTS (ONLY 2 on 2nd-floor/upper level, 8 on scenic ground!)
+    // =========================================================================
+    const SIGNATURE_CHECKPOINTS = [
+      { x: -28, y: 0.2, z: 84, name: 'CBD 穿楼隧道拱门' },
+      { x: 320, y: 0.65, z: 0, name: '东江霓虹斜拉大桥' },
+      { x: 565, y: 0.2, z: -155, name: '极限飞跃公园闭环赛道' },
+      { x: -84, y: 10.5, z: -84, name: 'CBD 二楼观景屋顶 (高层)' }, // Upper #1
+      { x: 0, y: 0.2, z: -610, name: '云岭起伏山地观景口' },
+      { x: -640, y: 0.2, z: 0, name: '风吹碧绿大草原风电站' },
+      { x: 0, y: 0.2, z: 600, name: '田园水乡乡村大风车' },
+      { x: 46, y: 12.0, z: 46, name: '立体高架高速枢纽 (高层)' }, // Upper #2
+      { x: 640, y: 0.2, z: 600, name: '跨河科创集装箱港' },
+      { x: 0, y: 0.2, z: 320, name: '南湾跨河斜拉大桥' }
+    ];
+
+    const STORY_CAMPAIGNS = [
+      { id: 0, title: '《午夜极速突围》', intro: '<strong>剧情线 A：</strong>在六大区域中连续识别 Checkpoint 答题突围！每完成 <strong>3 个 Checkpoint</strong> 自动触发剧情小 BOSS，第 9 关迎战终极 <strong>TITAN-X</strong>（随时点 🚶 下车打 BOSS 更顺手）！' },
+      { id: 1, title: '《六域山河纵横》', intro: '<strong>剧情线 B：</strong>穿越河流大桥、山脉隘口、草原风电与高架高速，探索全城风景，每 3 关自动迎战剧情守护机甲 BOSS！' },
+      { id: 2, title: '《绿水青山守护》', intro: '<strong>剧情线 C：</strong>在生态飞跃公园、田园水乡乡村与风吹大草原之间巡航答题，击退每 3 关来袭的污染机甲 BOSS！' }
+    ];
+
+    const BOSS_TIERS = [
+      { name: '☠️ 小BOSS · 影刃巡逻机甲', hp: 260, color: 0xa855f7, scale: 0.78, reward: 5000 },
+      { name: '☠️ 小BOSS · 雷霆重装战车', hp: 420, color: 0xf97316, scale: 0.92, reward: 8500 },
+      { name: '☠️ 终极BOSS · TITAN-X 机甲巡洋舰', hp: 650, color: 0xef4444, scale: 1.1, reward: 15000 }
+    ];
+
+    const CAR_PRESETS = [
+      { name: 'VICE GT-6', style: 'super', bodyColor: 0xff1e7a, accentColor: 0x00f0ff, maxSpeed: 74, accel: 39, turnRate: 1.56, driftGrip: 0.94, maxHp: 150, ramPower: 1.25 },
+      { name: 'MIAMI DRIFT', style: 'coupe', bodyColor: 0xffa800, accentColor: 0xff2a85, maxSpeed: 70, accel: 40, turnRate: 1.76, driftGrip: 0.96, maxHp: 140, ramPower: 1.15 },
+      { name: 'CYBER RAM', style: 'truck', bodyColor: 0x1e293b, accentColor: 0x38bdf8, maxSpeed: 67, accel: 36, turnRate: 1.42, driftGrip: 0.92, maxHp: 240, ramPower: 1.85 },
+      { name: 'PHANTOM X', style: 'hyper', bodyColor: 0x2e1065, accentColor: 0xe879f9, maxSpeed: 82, accel: 45, turnRate: 1.62, driftGrip: 0.93, maxHp: 140, ramPower: 1.2 },
+      { name: 'INTERCEPTOR', style: 'muscle', bodyColor: 0x090d16, accentColor: 0xef4444, maxSpeed: 76, accel: 41, turnRate: 1.56, driftGrip: 0.94, maxHp: 175, ramPower: 1.5 },
+      { name: 'APEX MONSTER', style: 'monster', bodyColor: 0x14532d, accentColor: 0xfde047, maxSpeed: 69, accel: 38, turnRate: 1.48, driftGrip: 0.91, maxHp: 250, ramPower: 1.95 }
+    ];
+
+    // --- World Constants ---
+    const WORLD_LIMIT = 1040;
+    const CBD_BLOCK = 56;
+    const ROAD_WIDTH = 17;
+    const RIVER_X = 320;
+    const RIVER_Z = 320;
+    const RIVER_HALF = 26;
+    const SKYWAY_Y = 12.0;
+
+    const REGIONS = [
+      { id: 'CBD', name: '霓虹都市 CBD', cx: 0, cz: 0, color: '#38bdf8' },
+      { id: 'MOUNTAIN', name: '云岭起伏山地', cx: 0, cz: -640, color: '#a3e635' },
+      { id: 'PARK', name: '极限飞跃公园', cx: 640, cz: 0, color: '#4ade80' },
+      { id: 'VILLAGE', name: '田园水乡乡村', cx: 0, cz: 640, color: '#f59e0b' },
+      { id: 'GRASSLAND', name: '风吹碧绿大草原', cx: -640, cz: 0, color: '#84cc16' },
+      { id: 'PORT', name: '跨河科创港口', cx: 640, cz: 640, color: '#facc15' }
+    ];
+
+    // --- State ---
+    let selectedCarIdx = 0, selectedStoryIdx = 0, selectedWeapon = 0;
+    let gradeLevel = 'mid'; // 'elem' | 'mid' | 'high'
+    let steerSensitivity = 0.75, gameState = 'menu', highQuality = false, camMode = 0, muted = false;
+    let currentRegionId = 'CBD', currentCpIndex = 0;
+    let onFoot = false;
+
+    const input = { gas: false, brake: false, left: false, right: false, drift: false, nitro: false, fire: false, steerAxis: 0, steerY: 0 };
+    const ammo = { rocket: 16, emp: 8, mine: 12, overchargeTimer: 0 };
+    const stats = {
+      score: 0, bestScore: 0, combo: 1.0, comboTimer: 0,
+      takedowns: 0, checkpoints: 0, checkpointsVisited: 0, bossesDefeated: 0,
+      wanted: 0, wantedHeat: 0, nitro: 100, hp: 150, maxHp: 150, fireCooldown: 0
+    };
+
+    const masteredKnowledge = new Set();
+    let currentRoom = null, nearbyRoom = null, quizMode = 'free';
+
+    try {
+      const s1 = localStorage.getItem('neon_vice6_best'); if (s1) stats.bestScore = parseInt(s1, 10) || 0;
+      const s2 = localStorage.getItem('neon_vice6_steer_sens'); if (s2) steerSensitivity = Math.max(0.35, Math.min(1.5, parseFloat(s2) || 0.75));
+      const s3 = localStorage.getItem('neon_vice6_grade'); if (s3 && QUESTION_BANKS[s3]) gradeLevel = s3;
+    } catch (e) {}
+
+    // --- DOM ---
+    const canvas = document.getElementById('game-canvas');
+    const fxOverlay = document.getElementById('fx-overlay');
+    const eventToast = document.getElementById('event-toast');
+    const radioBanner = document.getElementById('radio-banner');
+    const radioSenderEl = document.getElementById('radio-sender');
+    const radioTextEl = document.getElementById('radio-text');
+    const radioKnowledgeEl = document.getElementById('radio-knowledge');
+    const hudEl = document.getElementById('hud');
+    const touchControlsEl = document.getElementById('touch-controls');
+    const startModal = document.getElementById('start-modal');
+    const pauseModal = document.getElementById('pause-modal');
+    const studyModal = document.getElementById('study-modal');
+    const gameoverModal = document.getElementById('gameover-modal');
+
+    const scoreValEl = document.getElementById('score-val');
+    const comboValEl = document.getElementById('combo-val');
+    const takedownValEl = document.getElementById('takedown-val');
+    const carNameHudEl = document.getElementById('car-name-hud');
+    const kbCountHudEl = document.getElementById('kb-count-hud');
+    const starsEls = Array.from(document.querySelectorAll('#stars-row .star'));
+    const wantedTextEl = document.getElementById('wanted-text');
+    const missionChapterEl = document.getElementById('mission-chapter');
+    const missionObjEl = document.getElementById('mission-obj');
+    const bossHudEl = document.getElementById('boss-hud');
+    const bossNameLabelEl = document.getElementById('boss-name-label');
+    const bossHpFillEl = document.getElementById('boss-hp-fill');
+    const bossHpTextEl = document.getElementById('boss-hp-text');
+    const speedNumEl = document.getElementById('speed-num');
+    const speedUnitEl = document.getElementById('speed-unit');
+    const zonePillEl = document.getElementById('zone-pill');
+    const cpTargetPillEl = document.getElementById('cp-target-pill');
+    const nitroFillEl = document.getElementById('nitro-fill');
+    const hpFillEl = document.getElementById('hp-fill');
+    const bestRecordEl = document.getElementById('best-record');
+    const roomPromptEl = document.getElementById('room-prompt');
+    const roomActionBtn = document.getElementById('btn-room-action');
+    const btnToggleFoot = document.getElementById('btn-toggle-foot');
+    const storyBriefBox = document.getElementById('story-brief-box');
+    const steerSliderStart = document.getElementById('steer-slider-start');
+    const steerSliderPause = document.getElementById('steer-slider-pause');
+    const steerValStart = document.getElementById('steer-val-start');
+    const steerValPause = document.getElementById('steer-val-pause');
+    const minimapCanvas = document.getElementById('minimap-canvas');
+    const minimapCtx = minimapCanvas.getContext('2d');
+
+    bestRecordEl.textContent = '历史最高分：' + stats.bestScore.toLocaleString();
+
+    function syncGradeUI() {
+      document.querySelectorAll('.grade-btn').forEach(function (b) {
+        b.classList.toggle('selected', b.getAttribute('data-grade') === gradeLevel);
+      });
+      const bank = QUESTION_BANKS[gradeLevel];
+      const count = bank.filter(function (q) { return masteredKnowledge.has(q.id); }).length;
+      kbCountHudEl.textContent = GRADE_LABELS[gradeLevel] + ' ' + count + '/' + bank.length;
+      document.getElementById('kb-progress-text').textContent = GRADE_LABELS[gradeLevel] + ' ' + count + '/' + bank.length;
+      try { localStorage.setItem('neon_vice6_grade', gradeLevel); } catch (e) {}
+    }
+    syncGradeUI();
+
+    function syncSteerSliders(val) {
+      steerSensitivity = Math.max(0.35, Math.min(1.5, val));
+      const str = steerSensitivity.toFixed(2) + 'x';
+      steerSliderStart.value = String(steerSensitivity); steerSliderPause.value = String(steerSensitivity);
+      steerValStart.textContent = str; steerValPause.textContent = str;
+      try { localStorage.setItem('neon_vice6_steer_sens', String(steerSensitivity)); } catch (e) {}
+    }
+    syncSteerSliders(steerSensitivity);
+
+    function renderStoryBrief() { storyBriefBox.innerHTML = STORY_CAMPAIGNS[selectedStoryIdx].intro; }
+    renderStoryBrief();
+
+    let toastTimer = 0;
+    function showToast(text, color) { eventToast.textContent = text; eventToast.style.color = color || '#ffffff'; eventToast.classList.add('show'); toastTimer = 1.6; }
+    let radioTimer = 0;
+    function showRadio(sender, text, knowledge, duration) {
+      radioSenderEl.textContent = sender; radioTextEl.textContent = text;
+      radioKnowledgeEl.textContent = knowledge || ''; radioKnowledgeEl.style.display = knowledge ? 'block' : 'none';
+      radioBanner.classList.add('show'); radioTimer = duration || 5.8;
+    }
+    function flashScreen(color, opacity) { fxOverlay.style.background = color; fxOverlay.style.opacity = String(opacity); setTimeout(function () { fxOverlay.style.opacity = '0'; }, 140); }
+
+    function updateWeaponHud() {
+      document.getElementById('ammo-1').textContent = String(ammo.rocket);
+      document.getElementById('ammo-2').textContent = String(ammo.emp);
+      document.getElementById('ammo-3').textContent = String(ammo.mine);
+      document.querySelectorAll('.weapon-chip').forEach(function (btn) {
+        btn.classList.toggle('active', parseInt(btn.getAttribute('data-weapon'), 10) === selectedWeapon);
+      });
+    }
+
+    function updateMissionHud() {
+      const camp = STORY_CAMPAIGNS[selectedStoryIdx];
+      const nextBossAt = (Math.floor(stats.checkpointsVisited / 3) + 1) * 3;
+      const inCycle = stats.checkpointsVisited % 3;
+      if (boss.active) {
+        missionChapterEl.textContent = camp.title + ' · 剧情 BOSS 战！';
+        missionObjEl.textContent = '击败 ' + boss.name + '（点右上 🚶 下车走位打更好操作！）';
+      } else {
+        missionChapterEl.textContent = camp.title + ' · 已击败 BOSS: ' + stats.bossesDefeated;
+        missionObjEl.textContent = '再经过 ' + (3 - inCycle) + ' 个 Checkpoint 触发剧情 BOSS (' + inCycle + '/3)';
+      }
+    }
+
+    // --- Audio ---
+    const Sound = {
+      ctx: null, engineOsc: null, engineGain: null, ready: false,
+      init: function () {
+        if (this.ready) { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(function () {}); return; }
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+          this.ctx = new AC();
+          this.engineOsc = this.ctx.createOscillator(); this.engineOsc.type = 'sawtooth'; this.engineOsc.frequency.value = 55;
+          const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240;
+          this.engineGain = this.ctx.createGain(); this.engineGain.gain.value = 0;
+          this.engineOsc.connect(f); f.connect(this.engineGain); this.engineGain.connect(this.ctx.destination); this.engineOsc.start();
+          this.ready = true;
+        } catch (e) {}
+      },
+      update: function (speedRatio, isNitro) {
+        if (!this.ready || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (muted || gameState !== 'playing' || onFoot) { this.engineGain.gain.setTargetAtTime(0, now, 0.05); return; }
+        this.engineOsc.frequency.setTargetAtTime(46 + speedRatio * 130 + (isNitro ? 40 : 0), now, 0.06);
+        this.engineGain.gain.setTargetAtTime(0.022 + speedRatio * 0.032, now, 0.06);
+      },
+      playTone: function (f1, f2, dur, type, vol) {
+        if (!this.ready || !this.ctx || muted) return;
+        try {
+          const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = type || 'sine'; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+          g.gain.setValueAtTime(vol || 0.1, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + dur);
+        } catch (e) {}
+      }
+    };
+
+    // --- Three.js Ultra-Smooth Setup ---
+    if (typeof THREE === 'undefined') { showToast('Three.js 加载失败', '#f87171'); return; }
+
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, stencil: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    const MAX_ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 2);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0622);
+    scene.fog = new THREE.FogExp2(0x10072b, 0.00145);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.8, 860);
+    scene.add(new THREE.HemisphereLight(0xb8e1ff, 0x2d0b4e, 1.08));
+    const dirLight = new THREE.DirectionalLight(0xffb8e6, 0.88); dirLight.position.set(200, 260, -220); scene.add(dirLight);
+
+    function seededRand(seed) { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+    function polishTex(tex, rx, ry) {
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      if (rx && ry) tex.repeat.set(rx, ry);
+      tex.anisotropy = MAX_ANISO; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true; return tex;
+    }
+
+    function getTerrainHeight(x, z) {
+      if (z > -370) return 0;
+      if (Math.abs(x) < 26 || Math.abs(x - 46) < 22) return 0;
+      const dz = Math.min(1, (-370 - z) / 140), distRoad = Math.min(1, (Math.abs(x) - 26) / 55);
+      return Math.max(0, ((Math.sin(x * 0.011) * Math.cos(z * 0.012) * 0.5 + 0.5) * 28 + Math.sin(x * 0.024 + z * 0.02) * 4) * dz * distRoad);
+    }
+
+    // --- Procedural Textures ---
+    function makeRoadTexture(kind) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = kind === 'highway' ? '#121a2e' : (kind === 'skyway' ? '#171230' : '#16192b');
+      g.fillRect(0, 0, 256, 256);
+      if (kind === 'skyway') {
+        g.fillStyle = '#00f0ff'; g.fillRect(6, 0, 5, 256); g.fillRect(245, 0, 5, 256);
+        g.fillStyle = '#fde047'; for (let y = 8; y < 256; y += 36) g.fillRect(126, y, 4, 20);
+      } else if (kind === 'highway') {
+        g.fillStyle = '#fde047'; g.fillRect(6, 0, 5, 256); g.fillRect(245, 0, 5, 256);
+        g.fillStyle = 'rgba(255,255,255,0.85)'; for (let y = 8; y < 256; y += 36) { g.fillRect(84, y, 3, 18); g.fillRect(169, y, 3, 18); }
+        g.fillStyle = '#38bdf8'; g.fillRect(126, 0, 4, 256);
+      } else {
+        g.fillStyle = '#38bdf8'; g.fillRect(7, 0, 3, 256); g.fillRect(246, 0, 3, 256);
+        g.fillStyle = '#f472b6'; for (let y = 10; y < 256; y += 40) g.fillRect(126, y, 4, 20);
+      }
+      return polishTex(new THREE.CanvasTexture(c), 1, 1);
+    }
+
+    function makeIntersectionTexture(styleIdx) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#181c2e'; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = 'rgba(241, 245, 249, 0.88)';
+      for (let i = 0; i < 8; i++) {
+        const p = 38 + i * 24;
+        g.fillRect(p, 9, 12, 26); g.fillRect(p, 221, 12, 26); g.fillRect(9, p, 26, 12); g.fillRect(221, p, 26, 12);
+      }
+      const pal = styleIdx === 0 ? { c1: '#00f0ff', c2: '#ff2a85', l: 'CBD X' } : { c1: '#4ade80', c2: '#fde047', l: 'VICE' };
+      g.save(); g.translate(128, 128);
+      g.strokeStyle = pal.c1; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 56, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = pal.c2; g.lineWidth = 3; g.beginPath(); g.moveTo(-42, -42); g.lineTo(42, 42); g.moveTo(42, -42); g.lineTo(-42, 42); g.stroke();
+      g.font = 'italic 900 16px sans-serif'; g.fillStyle = pal.c1; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pal.l, 0, 0);
+      g.restore();
+      return polishTex(new THREE.CanvasTexture(c), 1, 1);
+    }
+
+    function makeBuildingTexture(bgHex, winHex, accentHex, mode) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = bgHex; g.fillRect(0, 0, 256, 256);
+      if (mode === 0) {
+        for (let r = 0; r < 12; r++) for (let col = 0; col < 6; col++) {
+          g.fillStyle = ((r * 7 + col * 11) % 5 !== 0) ? winHex : 'rgba(15,23,42,0.85)';
+          g.fillRect(10 + col * 40, 8 + r * 20, 28, 12);
+        }
+      } else {
+        for (let r = 0; r < 12; r++) { g.fillStyle = r % 3 === 0 ? accentHex : winHex; g.fillRect(8, 6 + r * 21, 240, 9); }
+      }
+      return polishTex(new THREE.CanvasTexture(c), 1, 1);
+    }
+
+    const REGION_GRAFFITI = {
+      CBD: { t: 'CYBER CBD', c1: '#00f0ff', c2: '#ff2a85' },
+      PARK: { t: 'STUNT LOOP', c1: '#4ade80', c2: '#fde047' },
+      MOUNTAIN: { t: 'CLOUD PEAK', c1: '#a3e635', c2: '#00f0ff' },
+      GRASSLAND: { t: '草原牧歌·风电', c1: '#84cc16', c2: '#fde047' },
+      VILLAGE: { t: '绿水青山·乡村', c1: '#f59e0b', c2: '#4ade80' },
+      PORT: { t: 'TECH PORT', c1: '#facc15', c2: '#38bdf8' }
+    };
+    const regionalGraffitiMat = {};
+    Object.keys(REGION_GRAFFITI).forEach(function (rk) {
+      const tag = REGION_GRAFFITI[rk], c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#120826'; g.fillRect(0, 0, 256, 128); g.strokeStyle = tag.c2; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(10, 112); g.lineTo(246, 16); g.stroke();
+      g.font = 'italic 900 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = tag.c1; g.fillText(tag.t, 128, 64);
+      g.strokeStyle = tag.c1; g.lineWidth = 4; g.strokeRect(4, 4, 248, 120);
+      regionalGraffitiMat[rk] = new THREE.MeshBasicMaterial({ map: polishTex(new THREE.CanvasTexture(c)) });
+    });
+
+    const bldMatsCBD = [
+      new THREE.MeshLambertMaterial({ map: makeBuildingTexture('#12132e', '#38bdf8', '#f472b6', 0) }),
+      new THREE.MeshLambertMaterial({ map: makeBuildingTexture('#1b1033', '#f472b6', '#fde047', 1) }),
+      new THREE.MeshLambertMaterial({ map: makeBuildingTexture('#0f1a36', '#fde047', '#00f0ff', 0) })
+    ];
+    const bldMatPort = new THREE.MeshLambertMaterial({ map: makeBuildingTexture('#0f1d2e', '#22d3ee', '#f97316', 1) });
+    const interMats = [0, 1].map(function (i) { return new THREE.MeshLambertMaterial({ map: makeIntersectionTexture(i) }); });
+
+    // --- World Collections ---
+    const buildingColliders = [];
+    const drivableDecks = [];
+    const bridgeSpans = []; // Safe crossing corridors over impassable rivers!
+    const ramps = [];
+    const enterableRooms = [];
+    const pedestrians = [];
+    const civilianCars = [];
+    const policeCars = [];
+    const projectiles = [];
+    const bossProjectiles = [];
+    const mines = [];
+    const shockwaves = [];
+    const particles = [];
+    const spinningBlades = [];
+    const pickups = [];
+
+    const cityGroup = new THREE.Group();
+    scene.add(cityGroup);
+
+    function buildSkyBackdrop() {
+      const sunC = document.createElement('canvas'); sunC.width = 256; sunC.height = 256;
+      const sg = sunC.getContext('2d'), gr = sg.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, '#fde047'); gr.addColorStop(0.5, '#f97316'); gr.addColorStop(1, '#ec4899');
+      sg.fillStyle = gr; sg.fillRect(0, 0, 256, 256);
+      sg.fillStyle = '#0b0622'; for (let y = 145; y < 256; y += 15) sg.fillRect(0, y, 256, 4);
+      const sun = new THREE.Mesh(new THREE.CircleGeometry(120, 32), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sunC), fog: false, transparent: true }));
+      sun.position.set(0, 130, -780); scene.add(sun);
+
+      const starPos = new Float32Array(260 * 3);
+      for (let i = 0; i < 260; i++) {
+        const a = Math.random() * Math.PI * 2, d = 600 + Math.random() * 200;
+        starPos[i * 3] = Math.cos(a) * d; starPos[i * 3 + 1] = 80 + Math.random() * 220; starPos[i * 3 + 2] = Math.sin(a) * d;
+      }
+      const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      scene.add(new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xe0f2fe, size: 2.2, fog: false })));
+    }
+
+    // --- Wide, Ultra-Smooth Ramp Factory (Works 100% Reliably for Drive-Up & Park Jump!) ---
+    function addRamp(x, z, angleRad, w, len, h, type, baseY) {
+      const bY = baseY || 0, group = new THREE.Group(), isDriveUp = type === 'driveup';
+      const slopeLen = Math.hypot(len, h), pitch = Math.atan2(h, len);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.35, slopeLen), new THREE.MeshLambertMaterial({ color: isDriveUp ? 0x132c33 : 0x24164a }));
+      deck.position.set(0, h * 0.5 - 0.12, 0); deck.rotation.x = pitch;
+      const edgeMat = new THREE.MeshBasicMaterial({ color: isDriveUp ? 0x22d3ee : 0xff2a85 });
+      const railL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.85, slopeLen), edgeMat); railL.position.set(-w * 0.5, h * 0.5 + 0.25, 0); railL.rotation.x = pitch;
+      const railR = railL.clone(); railR.position.x = w * 0.5;
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.12, slopeLen * 0.94), new THREE.MeshBasicMaterial({ color: isDriveUp ? 0x4ade80 : 0xfde047 }));
+      strip.position.set(0, h * 0.5 + 0.08, 0); strip.rotation.x = pitch;
+      group.add(deck, railL, railR, strip);
+      group.position.set(x, bY, z); group.rotation.y = angleRad;
+      cityGroup.add(group);
+      ramps.push({ x: x, z: z, angle: angleRad, halfW: w * 0.62, halfL: len * 0.56, height: h, baseY: bY, type: type });
+    }
+
+    const neonPalette = [0x00f0ff, 0xff2a85, 0xa855f7, 0xfde047, 0x34d399, 0xf97316];
+    function addSculptedBuilding(cx, cz, rad, bh, seed, regionKey, customMat) {
+      const style = Math.floor(seededRand(seed * 3.1) * 4);
+      const bMat = customMat || bldMatsCBD[seed % bldMatsCBD.length];
+      const trimMat = new THREE.MeshBasicMaterial({ color: neonPalette[seed % neonPalette.length] });
+      const gY = getTerrainHeight(cx, cz);
+
+      if (style === 0) {
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.85, rad, bh, 12), bMat); cyl.position.set(cx, gY + bh * 0.5, cz);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.9, 0.35, 6, 14), trimMat); ring.rotation.x = Math.PI / 2; ring.position.set(cx, gY + bh - 0.6, cz);
+        cityGroup.add(cyl, ring);
+      } else if (style === 1) {
+        const oct = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.9, rad, bh * 0.84, 8), bMat); oct.position.set(cx, gY + bh * 0.42, cz);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.92, bh * 0.25, 8), trimMat); cap.position.set(cx, gY + bh * 0.94, cz);
+        cityGroup.add(oct, cap);
+      } else if (style === 2) {
+        const baseH = Math.min(bh, 20);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.04, baseH, 12), bMat); base.position.set(cx, gY + baseH * 0.5, cz);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.96, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x334155, emissive: neonPalette[seed % neonPalette.length], emissiveIntensity: 0.25 }));
+        dome.position.set(cx, gY + baseH, cz); cityGroup.add(base, dome);
+      } else {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.65, rad * 1.05, bh * 0.78, 6), bMat); base.position.set(cx, gY + bh * 0.39, cz);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.68, bh * 0.3, 6), trimMat); top.position.set(cx, gY + bh * 0.92, cz);
+        cityGroup.add(base, top);
+      }
+      if (seededRand(seed * 19.3) > 0.48 && regionalGraffitiMat[regionKey]) {
+        const mural = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 4.4), regionalGraffitiMat[regionKey]);
+        mural.position.set(cx, gY + 3.0, cz + rad + 0.4); cityGroup.add(mural);
+      }
+      buildingColliders.push({ minX: cx - rad * 0.94, maxX: cx + rad * 0.94, minZ: cz - rad * 0.94, maxZ: cz + rad * 0.94, maxY: gY + bh });
+    }
+
+    // --- Wide, Generous Drive-Up 2nd-Floor Rooftop Building (14m wide, 38m long, 40m open runway!) ---
+    function addDriveUpRooftopBuilding(cx, cz, w, d, roofH, label) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, roofH, d), bldMatsCBD[0]); base.position.set(cx, roofH * 0.5, cz);
+      const roofPad = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.6, d - 0.6), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+      roofPad.rotation.x = -Math.PI / 2; roofPad.position.set(cx, roofH + 0.05, cz);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.35, d + 0.4), new THREE.MeshBasicMaterial({ color: 0x4ade80 })); trim.position.set(cx, roofH - 0.1, cz);
+      cityGroup.add(base, roofPad, trim);
+      drivableDecks.push({ minX: cx - w * 0.54, maxX: cx + w * 0.54, minZ: cz - d * 0.54, maxZ: cz + d * 0.54, y: roofH, name: label });
+      // Super wide 14m, super gentle 38m ramp with clear approach!
+      addRamp(cx, cz + d * 0.5 + 17.5, 0, 14.0, 38, roofH, 'driveup', 0);
+      buildingColliders.push({ minX: cx - w * 0.5, maxX: cx + w * 0.5, minZ: cz - d * 0.5, maxZ: cz + d * 0.5 - 2.0, maxY: roofH });
+    }
+
+    function addDriveThroughBuilding(cx, cz, totalW, totalD, alongZ) {
+      const h = 36, tunnelW = 12.0, tunnelH = 7.4, pierW = (totalW - tunnelW) * 0.5;
+      const bMat = bldMatsCBD[1], glowMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+      if (alongZ) {
+        const pL = new THREE.Mesh(new THREE.BoxGeometry(pierW, h, totalD), bMat); pL.position.set(cx - (tunnelW * 0.5 + pierW * 0.5), h * 0.5, cz);
+        const pR = pL.clone(); pR.position.x = cx + (tunnelW * 0.5 + pierW * 0.5);
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(tunnelW + 1, h - tunnelH, totalD), bMat); upper.position.set(cx, tunnelH + (h - tunnelH) * 0.5, cz);
+        const af = new THREE.Mesh(new THREE.BoxGeometry(tunnelW + 0.8, 0.7, 0.7), glowMat); af.position.set(cx, tunnelH, cz + totalD * 0.5);
+        cityGroup.add(pL, pR, upper, af);
+        buildingColliders.push({ minX: cx - totalW * 0.5, maxX: cx - tunnelW * 0.5, minZ: cz - totalD * 0.5, maxZ: cz + totalD * 0.5, maxY: h });
+        buildingColliders.push({ minX: cx + tunnelW * 0.5, maxX: cx + totalW * 0.5, minZ: cz - totalD * 0.5, maxZ: cz + totalD * 0.5, maxY: h });
+      } else {
+        const pN = new THREE.Mesh(new THREE.BoxGeometry(totalW, h, pierW), bMat); pN.position.set(cx, h * 0.5, cz - (tunnelW * 0.5 + pierW * 0.5));
+        const pS = pN.clone(); pS.position.z = cz + (tunnelW * 0.5 + pierW * 0.5);
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(totalW, h - tunnelH, tunnelW + 1), bMat); upper.position.set(cx, tunnelH + (h - tunnelH) * 0.5, cz);
+        cityGroup.add(pN, pS, upper);
+        buildingColliders.push({ minX: cx - totalW * 0.5, maxX: cx + totalW * 0.5, minZ: cz - totalD * 0.5, maxZ: cz - tunnelW * 0.5, maxY: h });
+        buildingColliders.push({ minX: cx - totalW * 0.5, maxX: cx + totalW * 0.5, minZ: cz + tunnelW * 0.5, maxZ: cz + totalD * 0.5, maxY: h });
+      }
+    }
+
+    function addEnterableRoom(cfg) {
+      const w = 24, d = 24, h = 11, cx = cfg.x, cz = cfg.z;
+      const wallMat = new THREE.MeshLambertMaterial({ color: cfg.wallColor || 0x160f30 });
+      const glowMat = new THREE.MeshBasicMaterial({ color: cfg.color });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(w - 1, d - 1), new THREE.MeshBasicMaterial({ color: cfg.floorColor }));
+      floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0.22, cz);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, d), wallMat); roof.position.set(cx, h, cz);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.6, d + 0.8), glowMat); trim.position.set(cx, h + 0.4, cz);
+      const backW = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.2), wallMat); backW.position.set(cx, h * 0.5, cz - d * 0.5);
+      const leftW = new THREE.Mesh(new THREE.BoxGeometry(1.2, h, d), wallMat); leftW.position.set(cx - w * 0.5, h * 0.5, cz);
+      const rightW = new THREE.Mesh(new THREE.BoxGeometry(1.2, h, d), wallMat); rightW.position.set(cx + w * 0.5, h * 0.5, cz);
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(1.4, h, 1.4), glowMat); pL.position.set(cx - 7.5, h * 0.5, cz + d * 0.5);
+      const pR = pL.clone(); pR.position.x = cx + 7.5;
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(16.5, 1.2, 1.4), glowMat); lintel.position.set(cx, h - 1.5, cz + d * 0.5);
+      cityGroup.add(floor, roof, trim, backW, leftW, rightW, pL, pR, lintel);
+
+      const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64;
+      const sg = sc.getContext('2d');
+      sg.fillStyle = '#0a041d'; sg.fillRect(0, 0, 256, 64); sg.strokeStyle = cfg.hexStr; sg.lineWidth = 4; sg.strokeRect(3, 3, 250, 58);
+      sg.fillStyle = cfg.hexStr; sg.font = 'bold 22px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText(cfg.label, 128, 32);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.6), new THREE.MeshBasicMaterial({ map: polishTex(new THREE.CanvasTexture(sc)), side: THREE.DoubleSide }));
+      sign.position.set(cx, h + 3.0, cz + d * 0.5); cityGroup.add(sign);
+
+      buildingColliders.push({ minX: cx - w * 0.5 - 0.8, maxX: cx + w * 0.5 + 0.8, minZ: cz - d * 0.5 - 1.0, maxZ: cz - d * 0.5 + 1.0, maxY: h });
+      buildingColliders.push({ minX: cx - w * 0.5 - 1.0, maxX: cx - w * 0.5 + 1.0, minZ: cz - d * 0.5, maxZ: cz + d * 0.5, maxY: h });
+      buildingColliders.push({ minX: cx + w * 0.5 - 1.0, maxX: cx + w * 0.5 + 1.0, minZ: cz - d * 0.5, maxZ: cz + d * 0.5, maxY: h });
+      enterableRooms.push({ id: cfg.id, label: cfg.label, type: cfg.type, x: cx, z: cz, doorX: cx, doorZ: cz + d * 0.5 + 4, hexStr: cfg.hexStr, color: cfg.color });
+    }
+
+    function addCableBridge(cx, cz, spanLen, roadW, alongX, label) {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(alongX ? spanLen : roadW, 0.8, alongX ? roadW : spanLen), new THREE.MeshLambertMaterial({ map: makeRoadTexture('highway') }));
+      deck.position.set(cx, 0.25, cz);
+      const towerMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      const cableMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+      cityGroup.add(deck);
+      for (let side = -1; side <= 1; side += 2) {
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(2.2, 34, 2.2), towerMat);
+        pylon.position.set(alongX ? cx : cx + side * (roadW * 0.5 + 1.2), 17, alongX ? cz + side * (roadW * 0.5 + 1.2) : cz);
+        cityGroup.add(pylon);
+      }
+      const crossTop = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 2.4 : roadW + 4, 2.2, alongX ? roadW + 4 : 2.4), cableMat);
+      crossTop.position.set(cx, 32, cz); cityGroup.add(crossTop);
+
+      const minX = cx - (alongX ? spanLen * 0.54 : roadW * 0.54), maxX = cx + (alongX ? spanLen * 0.54 : roadW * 0.54);
+      const minZ = cz - (alongX ? roadW * 0.54 : spanLen * 0.54), maxZ = cz + (alongX ? roadW * 0.54 : spanLen * 0.54);
+      drivableDecks.push({ minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ, y: 0.65, name: label });
+      bridgeSpans.push({ minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ });
+    }
+
+    // --- Lightweight Single-Rotor Wind Turbine (Zero Grassland Lag!) ---
+    function addWindTurbine(x, z, height, isVillageMill) {
+      const tower = new THREE.Mesh(
+        new THREE.CylinderGeometry(isVillageMill ? 1.8 : 0.65, isVillageMill ? 3.2 : 1.3, height, 6),
+        new THREE.MeshLambertMaterial({ color: isVillageMill ? 0x9a3412 : 0xe2e8f0 })
+      );
+      tower.position.set(x, height * 0.5, z);
+      const rotor = new THREE.Group();
+      rotor.position.set(x, height - 1.0, z + (isVillageMill ? 2.1 : 1.0));
+      const bMat = new THREE.MeshBasicMaterial({ color: isVillageMill ? 0xfde047 : 0x38bdf8 });
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(isVillageMill ? 1.4 : 0.7, isVillageMill ? 16 : 24, 0.25), bMat);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(isVillageMill ? 16 : 24, isVillageMill ? 1.4 : 0.7, 0.25), bMat);
+      rotor.add(b1, b2);
+      cityGroup.add(tower, rotor);
+      spinningBlades.push(rotor);
+    }
+
+    // --- CLOSED-LOOP PARK STUNT ARENA (Fixed Jump Physics + Smooth Loop Circuit!) ---
+    function addClosedLoopParkStuntArena(cx, cz) {
+      // Spacious 130x130 flat track pad with glowing oval loop markings
+      const pad = new THREE.Mesh(new THREE.PlaneGeometry(132, 132), new THREE.MeshLambertMaterial({ color: 0x161233 }));
+      pad.rotation.x = -Math.PI / 2; pad.position.set(cx, 0.16, cz);
+      const loopTrack = new THREE.Mesh(new THREE.RingGeometry(44, 58, 32), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.22, side: THREE.DoubleSide }));
+      loopTrack.rotation.x = -Math.PI / 2; loopTrack.position.set(cx, 0.18, cz);
+      cityGroup.add(pad, loopTrack);
+
+      // Central Elevated Stunt Deck (y = 8.5m, spacious 28x32 landing deck!)
+      const platH = 8.5, pw = 28, pd = 32;
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(pw, platH, pd), bldMatPort); plat.position.set(cx, platH * 0.5, cz - 8);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.6, 0.45, pd + 0.6), new THREE.MeshBasicMaterial({ color: 0xff2a85 })); trim.position.set(cx, platH + 0.1, cz - 8);
+      cityGroup.add(plat, trim);
+      drivableDecks.push({ minX: cx - pw * 0.54, maxX: cx + pw * 0.54, minZ: cz - 8 - pd * 0.54, maxZ: cz - 8 + pd * 0.54, y: platH, name: '极限公园闭环飞跃高台' });
+      buildingColliders.push({ minX: cx - pw * 0.5, maxX: cx + pw * 0.5, minZ: cz - 8 - pd * 0.5 + 2, maxZ: cz - 8 + pd * 0.5 - 2, maxY: platH });
+
+      // 1. SOUTH LAUNCH RAMP (Super wide 14m, gentle 20m slope, flush y=0 -> reliably launches straight onto Deck!)
+      addRamp(cx, cz + 26, 0, 14.0, 20, 4.2, 'jump', 0);
+
+      // 2. NORTH SMOOTH EXIT DOWN-RAMP (Drives seamlessly from Deck y=8.5m back down to y=0 -> complete Closed Loop!)
+      addRamp(cx, cz - 8 - pd * 0.5 - 12.5, Math.PI, 14.0, 28, platH, 'driveup', 0);
+
+      // 3. EAST BONUS JUMP RAMP (Loops cleanly around the outer ring!)
+      addRamp(cx + 42, cz + 12, 0, 12.0, 18, 3.8, 'jump', 0);
+    }
+
+    // --- Elevated Multi-Exit Skyway (Super Wide 13m x 44m Easy-Entry Ramps + 16 Skyway Treasures!) ---
+    function buildElevatedSkyway() {
+      const skyTex = makeRoadTexture('skyway');
+      const nsMat = new THREE.MeshLambertMaterial({ map: skyTex.clone() }); nsMat.map.needsUpdate = true; nsMat.map.repeat.set(1, 66);
+      const ewMat = new THREE.MeshLambertMaterial({ map: skyTex.clone() }); ewMat.map.needsUpdate = true; ewMat.map.repeat.set(1, 66);
+      const deckW = 16.0;
+
+      const nsDeck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.9, 1340), nsMat); nsDeck.position.set(46, SKYWAY_Y - 0.45, 0);
+      const ewDeck = new THREE.Mesh(new THREE.BoxGeometry(1340, 0.9, deckW), ewMat); ewDeck.position.set(0, SKYWAY_Y - 0.45, 46);
+      cityGroup.add(nsDeck, ewDeck);
+      drivableDecks.push({ minX: 46 - deckW * 0.54, maxX: 46 + deckW * 0.54, minZ: -670, maxZ: 670, y: SKYWAY_Y, name: '南北立体高架高速' });
+      drivableDecks.push({ minX: -670, maxX: 670, minZ: 46 - deckW * 0.54, maxZ: 46 + deckW * 0.54, y: SKYWAY_Y, name: '东西立体高架高速' });
+
+      // 5 Super-Wide (13m), Extra-Long (44m) Easy-Entry Ramps with Huge Clear Approaches!
+      const rLen = 44, rW = 13.0;
+      addRamp(46 + deckW * 0.5 + 6.0, 145, 0, rW, rLen, SKYWAY_Y, 'driveup', 0);
+      drivableDecks.push({ minX: 46, maxX: 46 + deckW * 0.5 + 13.0, minZ: 112, maxZ: 130, y: SKYWAY_Y, name: '高架 CBD 宽体匝道' });
+
+      addRamp(46 + deckW * 0.5 + 6.0, -510, Math.PI, rW, rLen, SKYWAY_Y, 'driveup', 0);
+      drivableDecks.push({ minX: 46, maxX: 46 + deckW * 0.5 + 13.0, minZ: -545, maxZ: -524, y: SKYWAY_Y, name: '高架云岭山地出口' });
+
+      addRamp(46 - deckW * 0.5 - 6.0, 510, 0, rW, rLen, SKYWAY_Y, 'driveup', 0);
+      drivableDecks.push({ minX: 46 - deckW * 0.5 - 13.0, maxX: 46, minZ: 476, maxZ: 496, y: SKYWAY_Y, name: '高架乡村出口' });
+
+      addRamp(510, 46 + deckW * 0.5 + 6.0, Math.PI / 2, rW, rLen, SKYWAY_Y, 'driveup', 0);
+      drivableDecks.push({ minX: 476, maxX: 496, minZ: 46, maxZ: 46 + deckW * 0.5 + 13.0, y: SKYWAY_Y, name: '高架飞跃公园出口' });
+
+      addRamp(-510, 46 + deckW * 0.5 + 6.0, -Math.PI / 2, rW, rLen, SKYWAY_Y, 'driveup', 0);
+      drivableDecks.push({ minX: -496, maxX: -476, minZ: 46, maxZ: 46 + deckW * 0.5 + 13.0, y: SKYWAY_Y, name: '高架大草原出口' });
+
+      // 16 Skyway Golden Treasures & Ammo Crates!
+      const skyTreasures = [
+        [46, -420], [46, -300], [46, -180], [46, -60], [46, 180], [46, 300], [46, 420], [46, 560],
+        [-420, 46], [-260, 46], [-120, 46], [160, 46], [280, 46], [400, 46], [560, 46], [-560, 46]
+      ];
+      skyTreasures.forEach(function (pt, idx) {
+        const kind = idx % 3 === 0 ? 'treasure' : (idx % 3 === 1 ? 'nitro' : 'ammo');
+        const col = kind === 'treasure' ? 0xfacc15 : (kind === 'nitro' ? 0xec4899 : 0x22d3ee);
+        const mesh = new THREE.Mesh(kind === 'treasure' ? new THREE.OctahedronGeometry(1.5) : new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshBasicMaterial({ color: col }));
+        mesh.position.set(pt[0], SKYWAY_Y + 1.6, pt[1]); scene.add(mesh);
+        pickups.push({ mesh: mesh, x: pt[0], y: SKYWAY_Y + 1.6, z: pt[1], type: kind, active: true, respawn: 0 });
+      });
+    }
+
+    function addInstancedBatch(geo, mat, matrices) {
+      if (matrices.length === 0) return;
+      const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+      for (let i = 0; i < matrices.length; i++) inst.setMatrixAt(i, matrices[i]);
+      inst.instanceMatrix.needsUpdate = true; cityGroup.add(inst);
+    }
+
+    const metroTrain = { group: new THREE.Group(), z: -600, speed: 50, y: 17.5 };
+
+    function buildOpenWorld() {
+      buildSkyBackdrop();
+
+      const baseGround = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_LIMIT * 2 + 400, WORLD_LIMIT * 2 + 400), new THREE.MeshLambertMaterial({ color: 0x0b071e }));
+      baseGround.rotation.x = -Math.PI / 2; baseGround.position.y = -0.18; cityGroup.add(baseGround);
+
+      // Biomes strictly at y = -0.06 (ZERO road overlap!)
+      const parkLawn = new THREE.Mesh(new THREE.PlaneGeometry(540, 520), new THREE.MeshLambertMaterial({ color: 0x14452f }));
+      parkLawn.rotation.x = -Math.PI / 2; parkLawn.position.set(640, -0.06, 0);
+      const grassPad = new THREE.Mesh(new THREE.PlaneGeometry(580, 560), new THREE.MeshLambertMaterial({ color: 0x365314 }));
+      grassPad.rotation.x = -Math.PI / 2; grassPad.position.set(-640, -0.06, 0);
+      const villagePad = new THREE.Mesh(new THREE.PlaneGeometry(560, 540), new THREE.MeshLambertMaterial({ color: 0x423813 }));
+      villagePad.rotation.x = -Math.PI / 2; villagePad.position.set(0, -0.06, 640);
+      cityGroup.add(parkLawn, grassPad, villagePad);
+
+      // North Mountain 3D Terrain
+      const mGeo = new THREE.PlaneGeometry(1280, 620, 28, 16); mGeo.rotateX(-Math.PI / 2);
+      const posAttr = mGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) posAttr.setY(i, getTerrainHeight(posAttr.getX(i), posAttr.getZ(i) - 680));
+      mGeo.computeVertexNormals();
+      const mMesh = new THREE.Mesh(mGeo, new THREE.MeshLambertMaterial({ color: 0x1a3829 })); mMesh.position.set(0, -0.05, -680); cityGroup.add(mMesh);
+
+      // Natural Dividing Mountain Ridges between off-highway regions!
+      const ridgeMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      const ridgePeaks = [[-380, -380, 85], [380, -380, 85], [-420, 420, 85], [-860, -420, 95], [860, -420, 95]];
+      ridgePeaks.forEach(function (rp) {
+        const peak = new THREE.Mesh(new THREE.ConeGeometry(rp[2], 78, 7), ridgeMat);
+        peak.position.set(rp[0], 38, rp[1]); cityGroup.add(peak);
+        buildingColliders.push({ minX: rp[0] - rp[2] * 0.65, maxX: rp[0] + rp[2] * 0.65, minZ: rp[1] - rp[2] * 0.65, maxZ: rp[1] + rp[2] * 0.65, maxY: 80 });
+      });
+
+      // Impassable Rivers (y = -0.02) + Impassable Crystal Lake!
+      const waterMat = new THREE.MeshLambertMaterial({ color: 0x0284c7, emissive: 0x064e7a });
+      const riverNS = new THREE.Mesh(new THREE.PlaneGeometry(RIVER_HALF * 2, WORLD_LIMIT * 2), waterMat); riverNS.rotation.x = -Math.PI / 2; riverNS.position.set(RIVER_X, -0.02, 0);
+      const riverEW = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_LIMIT * 2, RIVER_HALF * 2), waterMat); riverEW.rotation.x = -Math.PI / 2; riverEW.position.set(0, -0.02, RIVER_Z);
+      const crystalLake = new THREE.Mesh(new THREE.CircleGeometry(150, 32), waterMat); crystalLake.rotation.x = -Math.PI / 2; crystalLake.position.set(-145, -0.01, 690);
+      cityGroup.add(riverNS, riverEW, crystalLake);
+
+      // Roads & Highways cleanly at y = +0.18
+      const hwTex = makeRoadTexture('highway');
+      const hwMatNS = new THREE.MeshLambertMaterial({ map: hwTex.clone() }); hwMatNS.map.needsUpdate = true; hwMatNS.map.repeat.set(1, 95);
+      const hwMatEW = new THREE.MeshLambertMaterial({ map: hwTex.clone() }); hwMatEW.map.needsUpdate = true; hwMatEW.map.repeat.set(1, 95);
+      const mainNS = new THREE.Mesh(new THREE.PlaneGeometry(22, 1840), hwMatNS); mainNS.rotation.x = -Math.PI / 2; mainNS.position.set(0, 0.18, 0);
+      const mainEW = new THREE.Mesh(new THREE.PlaneGeometry(22, 1840), hwMatEW); mainEW.rotation.x = -Math.PI / 2; mainEW.rotation.z = Math.PI / 2; mainEW.position.set(0, 0.19, 0);
+      const eastNS = new THREE.Mesh(new THREE.PlaneGeometry(20, 960), hwMatNS); eastNS.rotation.x = -Math.PI / 2; eastNS.position.set(640, 0.18, 320);
+      const southEW = new THREE.Mesh(new THREE.PlaneGeometry(20, 960), hwMatEW); southEW.rotation.x = -Math.PI / 2; southEW.rotation.z = Math.PI / 2; southEW.position.set(320, 0.19, 640);
+      cityGroup.add(mainNS, mainEW, eastNS, southEW);
+
+      // 4 Grand Bridges (ONLY ground-level river crossings!)
+      addCableBridge(RIVER_X, 0, 90, 22, true, '东江霓虹斜拉大桥');
+      addCableBridge(0, RIVER_Z, 90, 22, false, '南湾跨河大桥');
+      addCableBridge(640, RIVER_Z, 90, 20, false, '科创港跨河大桥');
+      addCableBridge(RIVER_X, 640, 90, 20, true, '湖港连接大桥');
+      buildElevatedSkyway();
+
+      // REGION 0: CBD
+      const cityRoadMat = new THREE.MeshLambertMaterial({ map: makeRoadTexture('city') }); cityRoadMat.map.repeat.set(1, 20);
+      for (let i = -3; i <= 3; i++) {
+        if (i === 0) continue;
+        const c = i * CBD_BLOCK;
+        const vr = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, 390), cityRoadMat); vr.rotation.x = -Math.PI / 2; vr.position.set(c, 0.17, 0);
+        const hr = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, 390), cityRoadMat); hr.rotation.x = -Math.PI / 2; hr.rotation.z = Math.PI / 2; hr.position.set(0, 0.18, c);
+        cityGroup.add(vr, hr);
+      }
+      for (let ix = -3; ix <= 3; ix++) for (let iz = -3; iz <= 3; iz++) {
+        const patch = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH + 2, ROAD_WIDTH + 2), interMats[Math.abs(ix + iz) % 2]);
+        patch.rotation.x = -Math.PI / 2; patch.position.set(ix * CBD_BLOCK, 0.21, iz * CBD_BLOCK); cityGroup.add(patch);
+      }
+      addEnterableRoom({ id: 'safehouse', label: '安全屋车库 · 消星修车', type: 'safehouse', x: -28, z: -28, color: 0x22c55e, floorColor: 0x0c291e, hexStr: '#4ade80' });
+      addEnterableRoom({ id: 'armory', label: '地下军火库 · 满弹增伤', type: 'armory', x: -140, z: 28, color: 0xfacc15, floorColor: 0x2b230c, hexStr: '#fde047' });
+      // Wide-approach 2nd-floor drive-up rooftop building (clear runway in front!)
+      addDriveUpRooftopBuilding(-84, -84, 34, 34, 10.5, 'CBD 二楼观景屋顶');
+      addDriveThroughBuilding(-28, 84, 34, 34, true);
+      let seed = 1;
+      for (let gx = -3; gx < 3; gx++) for (let gz = -3; gz < 3; gz++) {
+        seed++;
+        const cx = (gx + 0.5) * CBD_BLOCK, cz = (gz + 0.5) * CBD_BLOCK;
+        // Leave clear runway in front of Drive-Up Rooftop (-84, -84 -> keep (-84, -28) clear!)
+        if ((gx === -1 && gz === -1) || (gx === -3 && gz === 0) || (gx === -2 && gz === -2) || (gx === -2 && gz === -1) || (gx === -1 && gz === 1)) continue;
+        if (Math.abs(cx - 46) < 28 || Math.abs(cz - 46) < 28) continue;
+        addSculptedBuilding(cx, cz, 14.5, 26 + seededRand(seed * 7) * 40, seed, 'CBD');
+      }
+
+      // Instanced Trees (Mountain & Park)
+      const dummy = new THREE.Object3D();
+      const pineTrunks = [], pineLeaves = [], parkTrunks = [], parkCrowns = [];
+      for (let i = 0; i < 36; i++) {
+        const px = (seededRand(i * 11) - 0.5) * 460, pz = -430 - seededRand(i * 17) * 400;
+        if (Math.abs(px) < 28 || Math.abs(px - 46) < 24) continue;
+        const py = getTerrainHeight(px, pz);
+        dummy.position.set(px, py + 2.2, pz); dummy.updateMatrix(); pineTrunks.push(dummy.matrix.clone());
+        dummy.position.set(px, py + 7.5, pz); dummy.updateMatrix(); pineLeaves.push(dummy.matrix.clone());
+      }
+      for (let i = 0; i < 30; i++) {
+        const px = 410 + seededRand(i * 23) * 440, pz = (seededRand(i * 29) - 0.5) * 420;
+        if (Math.hypot(px - 565, pz + 155) < 82 || Math.abs(px - 640) < 26 || Math.abs(pz) < 26 || Math.abs(pz - 46) < 24) continue;
+        dummy.position.set(px, 2.5, pz); dummy.updateMatrix(); parkTrunks.push(dummy.matrix.clone());
+        dummy.position.set(px, 6.8, pz); dummy.updateMatrix(); parkCrowns.push(dummy.matrix.clone());
+      }
+      addInstancedBatch(new THREE.CylinderGeometry(0.4, 0.6, 4.5, 5), new THREE.MeshLambertMaterial({ color: 0x451a03 }), pineTrunks);
+      addInstancedBatch(new THREE.ConeGeometry(3.2, 8.5, 6), new THREE.MeshLambertMaterial({ color: 0x15803d }), pineLeaves);
+      addInstancedBatch(new THREE.CylinderGeometry(0.45, 0.65, 5, 5), new THREE.MeshLambertMaterial({ color: 0x5c2d16 }), parkTrunks);
+      addInstancedBatch(new THREE.SphereGeometry(3.8, 7, 6), new THREE.MeshLambertMaterial({ color: 0x22c55e }), parkCrowns);
+
+      // REGION 1: MOUNTAIN
+      addSculptedBuilding(-120, -640, 22, 26, 701, 'MOUNTAIN');
+
+      // REGION 2: PARK (ONLY Stunt Park — Closed-Loop Circuit!)
+      addClosedLoopParkStuntArena(565, -155);
+      addEnterableRoom({ id: 'club', label: '公园霓虹俱乐部 · 赏金', type: 'club', x: 745, z: -90, color: 0xec4899, floorColor: 0x2b0c22, hexStr: '#f472b6' });
+
+      // REGION 3: VILLAGE & LAKE
+      addEnterableRoom({ id: 'village_hall', label: '田园乡村驿站 · 满血赏金', type: 'village_hall', x: 95, z: 540, color: 0xf59e0b, floorColor: 0x2e2108, wallColor: 0x451a03, hexStr: '#fbbf24' });
+      addWindTurbine(70, 680, 18, true);
+      const hwMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }), hrMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+      [[140, 690], [185, 690], [140, 745], [185, 745], [85, 760]].forEach(function (hs) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(12, 6.5, 10), hwMat); b.position.set(hs[0], 3.25, hs[1]);
+        const r = new THREE.Mesh(new THREE.ConeGeometry(9.5, 4.5, 4), hrMat); r.rotation.y = Math.PI / 4; r.position.set(hs[0], 8.6, hs[1]);
+        cityGroup.add(b, r);
+        buildingColliders.push({ minX: hs[0] - 6.5, maxX: hs[0] + 6.5, minZ: hs[1] - 5.5, maxZ: hs[1] + 5.5, maxY: 11 });
+      });
+
+      // REGION 4: ULTRA-SMOOTH GRASSLAND (3 sleek turbines + 8 instanced yurts — ZERO LAG!)
+      [[-540, -140], [-700, -140], [-620, 160]].forEach(function (ts) { addWindTurbine(ts[0], ts[1], 30, false); });
+      const yurtBases = [], yurtRoofs = [];
+      for (let i = 0; i < 8; i++) {
+        const yx = -540 - (i % 4) * 68, yz = (i < 4 ? -75 : 105);
+        dummy.position.set(yx, 2.2, yz); dummy.updateMatrix(); yurtBases.push(dummy.matrix.clone());
+        dummy.position.set(yx, 5.2, yz); dummy.updateMatrix(); yurtRoofs.push(dummy.matrix.clone());
+        buildingColliders.push({ minX: yx - 6, maxX: yx + 6, minZ: yz - 6, maxZ: yz + 6, maxY: 7 });
+      }
+      addInstancedBatch(new THREE.CylinderGeometry(5.5, 5.8, 4.4, 10), new THREE.MeshLambertMaterial({ color: 0xf8fafc }), yurtBases);
+      addInstancedBatch(new THREE.ConeGeometry(6.0, 2.6, 10), new THREE.MeshLambertMaterial({ color: 0x0ea5e9 }), yurtRoofs);
+
+      // REGION 5: TECH PORT
+      const contMats = [];
+      for (let i = 0; i < 12; i++) {
+        const cx = 470 + (i % 4) * 34, cz = 470 + Math.floor(i / 4) * 36;
+        dummy.position.set(cx, 3.5, cz); dummy.updateMatrix(); contMats.push(dummy.matrix.clone());
+        buildingColliders.push({ minX: cx - 9, maxX: cx + 9, minZ: cz - 4, maxZ: cz + 4, maxY: 7 });
+      }
+      addInstancedBatch(new THREE.BoxGeometry(18, 7, 8), new THREE.MeshLambertMaterial({ color: 0x2563eb }), contMats);
+      for (let i = 0; i < 4; i++) addSculptedBuilding(500 + i * 75, 740, 15, 24 + i * 5, 600 + i, 'PORT', bldMatPort);
+
+      // Elevated Monorail
+      const railBeam = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.2, 1600), new THREE.MeshLambertMaterial({ color: 0x1e293b })); railBeam.position.set(0, 16.3, 0);
+      cityGroup.add(railBeam);
+      for (let c = 0; c < 4; c++) {
+        const car = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.8, 14), new THREE.MeshLambertMaterial({ color: 0x0ea5e9 }));
+        car.position.z = c * 15.5; metroTrain.group.add(car);
+      }
+      metroTrain.group.position.set(0, metroTrain.y + 1.2, metroTrain.z); scene.add(metroTrain.group);
+    }
+
+    buildOpenWorld();
+
+    // --- Car & On-Foot Agent Builders ---
+    function buildCarMesh(opts) {
+      const group = new THREE.Group(), style = opts.style || 'super';
+      const bodyMat = new THREE.MeshPhongMaterial({ color: opts.bodyColor, shininess: 100, specular: 0xcceeff });
+      const accentMat = new THREE.MeshBasicMaterial({ color: opts.accentColor });
+      const glassMat = new THREE.MeshLambertMaterial({ color: 0x0b1120 });
+      const isTruck = style === 'truck' || style === 'monster', isMonster = style === 'monster';
+      const bodyW = isTruck ? 2.5 : 2.28, bodyH = isTruck ? 1.0 : 0.68, bodyL = style === 'hyper' ? 5.1 : 4.75, liftY = isMonster ? 0.55 : 0;
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, bodyL), bodyMat); chassis.position.y = 0.66 + liftY; group.add(chassis);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(bodyW - 0.36, isTruck ? 0.82 : 0.58, isTruck ? 2.75 : 2.05), glassMat);
+      cabin.position.set(0, (isTruck ? 1.52 : 1.22) + liftY, isTruck ? 0.25 : 0.16); group.add(cabin);
+      if (!opts.isCivilian) {
+        const spoiler = new THREE.Mesh(new THREE.BoxGeometry(bodyW + 0.1, 0.12, 0.44), accentMat);
+        spoiler.position.set(0, (isTruck ? 1.9 : 1.32) + liftY, bodyL * 0.45);
+        const glow = new THREE.Mesh(new THREE.PlaneGeometry(bodyW + 0.6, bodyL + 0.6), new THREE.MeshBasicMaterial({ color: opts.accentColor, transparent: true, opacity: 0.38, side: THREE.DoubleSide }));
+        glow.rotation.x = -Math.PI / 2; glow.position.y = 0.08; group.add(spoiler, glow);
+      }
+      const wR = isMonster ? 0.68 : 0.4, wW = isMonster ? 0.48 : 0.34, wX = bodyW * 0.5 + 0.05, wMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+      [[-wX, wR, -1.45], [wX, wR, -1.45], [-wX, wR, 1.45], [wX, wR, 1.45]].forEach(function (wp) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, wW, 10), wMat); w.rotation.z = Math.PI / 2; w.position.set(wp[0], wp[1], wp[2]); group.add(w);
+      });
+      let flames = null;
+      if (opts.isPlayer) {
+        flames = new THREE.Group();
+        const fL = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.6, 6), new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.9 }));
+        fL.rotation.x = Math.PI / 2; fL.position.set(-0.55, 0.54 + liftY, bodyL * 0.5 + 0.75);
+        const fR = fL.clone(); fR.position.x = 0.55; flames.add(fL, fR); flames.visible = false; group.add(flames);
+      }
+      let lightRed = null, lightBlue = null;
+      if (opts.isPolice) {
+        lightRed = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.36), new THREE.MeshBasicMaterial({ color: 0xff1133 })); lightRed.position.set(-0.42, 1.64, 0.1);
+        lightBlue = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.36), new THREE.MeshBasicMaterial({ color: 0x1188ff })); lightBlue.position.set(0.42, 1.64, 0.1);
+        group.add(lightRed, lightBlue);
+      }
+      return { group: group, flames: flames, lightRed: lightRed, lightBlue: lightBlue };
+    }
+
+    // 3D On-Foot Neon Agent Hero!
+    const hero = { mesh: new THREE.Group(), legL: null, legR: null, x: 0, y: 0.2, z: 24, vy: 0, angle: 0, phase: 0 };
+    (function initHero() {
+      const jacket = new THREE.MeshLambertMaterial({ color: 0xff1e7a });
+      const pants = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+      const visor = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.42), jacket); torso.position.y = 1.45;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), new THREE.MeshLambertMaterial({ color: 0xf1c27d })); head.position.y = 2.25;
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.24), visor); glass.position.set(0, 2.28, -0.18);
+      const gun = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.95), visor); gun.position.set(0.48, 1.48, -0.45);
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.92, 0.28), pants); legL.position.set(-0.2, 0.48, 0);
+      const legR = legL.clone(); legR.position.x = 0.2;
+      hero.legL = legL; hero.legR = legR;
+      hero.mesh.add(torso, head, glass, gun, legL, legR);
+      hero.mesh.visible = false;
+      scene.add(hero.mesh);
+    })();
+
+    function toggleOnFoot() {
+      if (gameState !== 'playing') return;
+      if (!onFoot) {
+        // Exit car!
+        onFoot = true;
+        hero.x = player.x + Math.cos(player.angle) * 3.5;
+        hero.z = player.z - Math.sin(player.angle) * 3.5;
+        hero.y = player.y; hero.vy = 0; hero.angle = player.angle;
+        player.vx = 0; player.vz = 0; player.speed = 0;
+        hero.mesh.position.set(hero.x, hero.y, hero.z);
+        hero.mesh.visible = true;
+        btnToggleFoot.textContent = '🚗 上车';
+        carNameHudEl.textContent = '霓虹特工 · 步行作战中';
+        document.getElementById('lbl-gas').textContent = '前进';
+        document.getElementById('lbl-brake').textContent = '后退';
+        document.getElementById('lbl-nitro').textContent = '跳跃';
+        document.getElementById('lbl-drift').textContent = '冲刺';
+        speedUnitEl.textContent = '步行';
+        showToast('已下车！自动锁敌打 BOSS 超顺手！', '#fde047');
+        Sound.playTone(420, 680, 0.12, 'triangle', 0.1);
+      } else {
+        // Re-enter car (if nearby, or teleport car to you if far!)
+        onFoot = false;
+        if (Math.hypot(hero.x - player.x, hero.z - player.z) > 16) {
+          player.x = hero.x; player.z = hero.z; player.y = hero.y;
+        }
+        hero.mesh.visible = false;
+        btnToggleFoot.textContent = '🚶 下车';
+        carNameHudEl.textContent = CAR_PRESETS[selectedCarIdx].name + ' · 驾驶中';
+        document.getElementById('lbl-gas').textContent = '油门';
+        document.getElementById('lbl-brake').textContent = '刹车';
+        document.getElementById('lbl-nitro').textContent = '氮气';
+        document.getElementById('lbl-drift').textContent = '漂移';
+        speedUnitEl.textContent = 'KM/H';
+        showToast('已上车，继续飙车！', '#67e8f9');
+        Sound.playTone(620, 380, 0.12, 'triangle', 0.1);
+      }
+    }
+
+    // --- Lightweight NPCs ---
+    function spawnRegionalNPCs() {
+      const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+      const themes = [
+        { cx: 0, cz: 0, shirt: 0x1e293b, count: 8 },
+        { cx: 640, cz: 0, shirt: 0x22c55e, count: 5 },
+        { cx: 0, cz: 640, shirt: 0xf59e0b, count: 5 },
+        { cx: -640, cz: 0, shirt: 0xf8fafc, count: 5 }
+      ];
+      themes.forEach(function (th) {
+        const sMat = new THREE.MeshLambertMaterial({ color: th.shirt });
+        for (let i = 0; i < th.count; i++) {
+          const g = new THREE.Group();
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.3), sMat); b.position.y = 1.05;
+          const h = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), skinMat); h.position.y = 1.68;
+          g.add(b, h);
+          const px = th.cx + (Math.random() - 0.5) * 140, pz = th.cz + (Math.random() - 0.5) * 140;
+          g.position.set(px, 0.25, pz); scene.add(g);
+          pedestrians.push({ mesh: g, x: px, z: pz, cx: th.cx, cz: th.cz, axis: i % 2 === 0 ? 'x' : 'z', dirSign: 1, speed: 3.0 });
+        }
+      });
+      const colors = [0xfacc15, 0x38bdf8, 0xf97316, 0x22c55e];
+      for (let i = 0; i < 10; i++) {
+        const built = buildCarMesh({ style: i % 3 === 0 ? 'truck' : 'coupe', bodyColor: colors[i % 4], accentColor: 0x0f172a, isCivilian: true });
+        const horiz = i % 2 === 0, dir = i % 4 < 2 ? 1 : -1;
+        const cx = horiz ? (Math.random() - 0.5) * 1200 : dir * 5.2, cz = horiz ? dir * 5.2 : (Math.random() - 0.5) * 1200;
+        const ang = horiz ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? Math.PI : 0);
+        built.group.position.set(cx, 0.2, cz); built.group.rotation.y = ang; scene.add(built.group);
+        civilianCars.push({ mesh: built.group, x: cx, z: cz, angle: ang, speed: 16 });
+      }
+    }
+    spawnRegionalNPCs();
+
+    // --- STORY-DRIVEN BOSS SYSTEM (Triggers automatically every 3 Checkpoints!) ---
+    const boss = {
+      active: false, tierIdx: 0, name: '', reward: 5000,
+      mesh: null, turret: null, shieldMesh: null,
+      x: 0, z: -120, angle: 0, hp: 300, maxHp: 300,
+      fireTimer: 2.0, stunTimer: 0
+    };
+
+    function spawnStoryBoss(tierIdx) {
+      if (boss.active) return;
+      const tier = BOSS_TIERS[Math.min(tierIdx, BOSS_TIERS.length - 1)];
+      boss.active = true; boss.tierIdx = tierIdx; boss.name = tier.name; boss.reward = tier.reward;
+      boss.hp = tier.hp; boss.maxHp = tier.hp; boss.stunTimer = 0;
+
+      const ax = onFoot ? hero.x : player.x, az = onFoot ? hero.z : player.z;
+      boss.x = ax; boss.z = az - 75;
+      if (Math.abs(boss.z) > WORLD_LIMIT - 60) boss.z = az + 75;
+
+      if (!boss.mesh) {
+        const g = new THREE.Group();
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.8, 12.0), new THREE.MeshPhongMaterial({ color: 0x1f0a1d, shininess: 100 })); hull.position.y = 1.9;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.5, 12.4), new THREE.MeshBasicMaterial({ color: 0xef4444 })); trim.position.y = 3.2;
+        const turret = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 2.2, 8), new THREE.MeshBasicMaterial({ color: 0xff2a85 })); turret.position.y = 4.2;
+        const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 5.2), new THREE.MeshBasicMaterial({ color: 0xfde047 })); barrel.position.set(0, 0.2, -2.5); turret.add(barrel);
+        const shield = new THREE.Mesh(new THREE.SphereGeometry(8.0, 14, 10), new THREE.MeshBasicMaterial({ color: 0xec4899, transparent: true, opacity: 0.2, wireframe: true })); shield.position.y = 2.6;
+        g.add(hull, trim, turret, shield);
+        boss.mesh = g; boss.turret = turret; boss.shieldMesh = shield;
+        scene.add(g);
+      }
+      boss.mesh.scale.setScalar(tier.scale);
+      boss.shieldMesh.material.color.setHex(tier.color);
+      boss.mesh.visible = true;
+      boss.mesh.position.set(boss.x, getTerrainHeight(boss.x, boss.z) + 0.2, boss.z);
+
+      bossNameLabelEl.textContent = tier.name;
+      bossHudEl.classList.add('active');
+      updateBossHud();
+      updateMissionHud();
+      showToast(tier.name + ' 剧情现身！', '#ef4444');
+      showRadio('剧情警报 · BOSS 来袭', '你已突破 3 个地标，' + tier.name + ' 拦截出现！建议点右上角【🚶 下车】步行走位+自动锁敌打 BOSS 超顺手！', '', 6.5);
+      Sound.playTone(160, 55, 0.45, 'sawtooth', 0.16);
+    }
+
+    function updateBossHud() {
+      const pct = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
+      bossHpFillEl.style.width = pct + '%';
+      bossHpTextEl.textContent = pct + '%';
+    }
+
+    function damageBoss(dmg) {
+      if (!boss.active) return;
+      boss.hp -= dmg;
+      updateBossHud();
+      if (boss.hp <= 0) {
+        boss.active = false; boss.mesh.visible = false; bossHudEl.classList.remove('active');
+        stats.score += boss.reward; stats.takedowns++; stats.bossesDefeated++;
+        emitParticles(boss.x, 3.0, boss.z, 0xfde047, 24, 28);
+        flashScreen('rgba(253, 224, 71, 0.42)', 0.6);
+        showToast('🏆 击败 ' + boss.name + '！+' + boss.reward, '#fde047');
+        Sound.playTone(300, 960, 0.42, 'triangle', 0.16);
+        updateMissionHud();
+      }
+    }
+
+    // --- Player Car Object ---
+    const player = {
+      mesh: null, flames: null, x: 0, y: 0.2, z: 24, vy: 0,
+      angle: 0, vx: 0, vz: 0, speed: 0, smoothSteer: 0, driftVisual: 0,
+      invuln: 0, airborne: false, airTime: 0
+    };
+
+    function spawnPlayerCar(keep) {
+      const old = { x: player.x, y: player.y, z: player.z, angle: player.angle, vx: player.vx, vz: player.vz };
+      if (player.mesh) scene.remove(player.mesh);
+      const preset = CAR_PRESETS[selectedCarIdx];
+      const built = buildCarMesh({ style: preset.style, bodyColor: preset.bodyColor, accentColor: preset.accentColor, isPlayer: true });
+      player.mesh = built.group; player.flames = built.flames;
+      if (keep) { player.x = old.x; player.y = old.y; player.z = old.z; player.angle = old.angle; player.vx = old.vx; player.vz = old.vz; }
+      else { player.x = 0; player.y = 0.2; player.z = 24; player.vy = 0; player.angle = 0; player.vx = 0; player.vz = 0; player.speed = 0; player.smoothSteer = 0; player.airborne = false; player.airTime = 0; stats.maxHp = preset.maxHp; stats.hp = preset.maxHp; stats.nitro = 100; }
+      stats.maxHp = preset.maxHp; stats.hp = Math.min(stats.maxHp, stats.hp);
+      carNameHudEl.textContent = preset.name + (onFoot ? ' · 已停放' : ' · 驾驶中');
+      player.mesh.position.set(player.x, player.y, player.z); player.mesh.rotation.y = player.angle;
+      scene.add(player.mesh);
+    }
+
+    // --- Guide Arrow & Checkpoints ---
+    const guideArrow = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.8, 4), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+    guideArrow.rotation.x = -Math.PI / 2;
+    const guidePivot = new THREE.Group(); guidePivot.add(guideArrow); scene.add(guidePivot);
+
+    const checkpoint = { x: -28, y: 0.2, z: 84, info: SIGNATURE_CHECKPOINTS[0], group: new THREE.Group(), ring: null };
+    (function initCheckpoint() {
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 72, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.3, side: THREE.DoubleSide }));
+      beam.position.y = 36;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(5.0, 0.38, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.7;
+      checkpoint.ring = ring; checkpoint.group.add(beam, ring); scene.add(checkpoint.group);
+    })();
+
+    function setCheckpointByIndex(idx) {
+      currentCpIndex = idx % SIGNATURE_CHECKPOINTS.length;
+      const cp = SIGNATURE_CHECKPOINTS[currentCpIndex];
+      checkpoint.x = cp.x; checkpoint.y = cp.y; checkpoint.z = cp.z; checkpoint.info = cp;
+      checkpoint.group.position.set(cp.x, cp.y, cp.z);
+      cpTargetPillEl.textContent = '目标地标：' + cp.name;
+    }
+
+    // --- Three-Tier Random Quiz System (Correct => Direct OK! Wrong => Show Correct Answer!) ---
+    let quizAnswered = false;
+    let pendingBossTier = -1;
+
+    function pickRandomQuestion() {
+      const bank = QUESTION_BANKS[gradeLevel];
+      const fresh = bank.filter(function (q) { return !masteredKnowledge.has(q.id); });
+      const pool = fresh.length > 0 ? fresh : bank;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function renderQuizQuestion(item, landmarkInfo) {
+      quizAnswered = false;
+      document.getElementById('quiz-meta').textContent = '【' + item.subj + '】全科随机抽题';
+      const lmEl = document.getElementById('quiz-landmark');
+      if (landmarkInfo) { lmEl.textContent = '📍 ' + landmarkInfo.name; lmEl.style.display = 'block'; }
+      else lmEl.style.display = 'none';
+      document.getElementById('quiz-q').textContent = item.q;
+      const explainEl = document.getElementById('quiz-explain');
+      explainEl.style.display = 'none'; explainEl.textContent = '';
+
+      const optsEl = document.getElementById('quiz-opts'); optsEl.innerHTML = '';
+      const indexed = item.opts.map(function (txt, idx) { return { txt: txt, isAns: idx === item.ans }; });
+      for (let i = indexed.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = indexed[i]; indexed[i] = indexed[j]; indexed[j] = t; }
+
+      const optButtons = [];
+      indexed.forEach(function (opt, idx) {
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt';
+        btn.textContent = ['A. ', 'B. ', 'C. '][idx] + opt.txt;
+        optButtons.push({ btn: btn, isAns: opt.isAns, label: ['A. ', 'B. ', 'C. '][idx] + opt.txt });
+        btn.addEventListener('click', function () {
+          if (quizAnswered) return;
+          quizAnswered = true;
+          const correctObj = optButtons.find(function (o) { return o.isAns; });
+
+          if (opt.isAns) {
+            btn.classList.add('correct');
+            masteredKnowledge.add(item.id); syncGradeUI();
+            if (quizMode === 'checkpoint') {
+              stats.checkpoints++; stats.checkpointsVisited++;
+              stats.combo = Math.min(8.0, +(stats.combo + 0.5).toFixed(1)); stats.comboTimer = 15.0;
+              const pts = Math.floor(1200 * stats.combo);
+              stats.score += pts; stats.nitro = 100; stats.hp = Math.min(stats.maxHp, stats.hp + 35);
+              explainEl.textContent = '✅ OK！回答正确，得分 +' + pts + '！';
+              setCheckpointByIndex(currentCpIndex + 1);
+              if (stats.checkpointsVisited % 3 === 0) pendingBossTier = Math.floor(stats.checkpointsVisited / 3) - 1;
+              updateMissionHud();
+            } else {
+              stats.score += 600; stats.nitro = 100;
+              explainEl.textContent = '✅ OK！回答正确，奖励 +600 分 + 满氮气！';
+            }
+            Sound.playTone(540, 1080, 0.2, 'triangle', 0.14);
+          } else {
+            btn.classList.add('wrong');
+            if (correctObj) correctObj.btn.classList.add('correct');
+            if (quizMode === 'checkpoint') {
+              stats.checkpointsVisited++;
+              explainEl.textContent = '❌ 回答错误（0分）。正确答案：' + (correctObj ? correctObj.label : item.opts[item.ans]);
+              setCheckpointByIndex(currentCpIndex + 1);
+              if (stats.checkpointsVisited % 3 === 0) pendingBossTier = Math.floor(stats.checkpointsVisited / 3) - 1;
+              updateMissionHud();
+            } else {
+              explainEl.textContent = '❌ 回答错误。正确答案：' + (correctObj ? correctObj.label : item.opts[item.ans]);
+            }
+            Sound.playTone(220, 110, 0.2, 'sawtooth', 0.12);
+          }
+          explainEl.style.display = 'block';
+        });
+        optsEl.appendChild(btn);
+      });
+    }
+
+    function openQuizModal(mode, landmarkInfo) {
+      quizMode = mode; gameState = 'study';
+      document.getElementById('study-modal-tag').textContent = mode === 'checkpoint' ? 'CHECKPOINT 闯关 · 答对OK得分' : GRADE_LABELS[gradeLevel] + '全科题库';
+      document.getElementById('btn-next-quiz').style.display = mode === 'checkpoint' ? 'none' : 'inline-block';
+      document.getElementById('tab-quiz').classList.add('active'); document.getElementById('tab-encyclopedia').classList.remove('active');
+      document.getElementById('pane-quiz').style.display = 'block'; document.getElementById('pane-encyclopedia').style.display = 'none';
+      renderQuizQuestion(pickRandomQuestion(), landmarkInfo);
+      renderEncyclopedia();
+      studyModal.classList.remove('hidden');
+    }
+
+    function closeStudyModal() {
+      studyModal.classList.add('hidden');
+      if (gameState === 'study') gameState = 'playing';
+      if (pendingBossTier >= 0) {
+        const t = pendingBossTier; pendingBossTier = -1;
+        spawnStoryBoss(t);
+      }
+    }
+
+    function renderEncyclopedia() {
+      const listEl = document.getElementById('kb-list'); listEl.innerHTML = '';
+      QUESTION_BANKS[gradeLevel].forEach(function (item) {
+        const done = masteredKnowledge.has(item.id);
+        const div = document.createElement('div'); div.className = 'kb-item' + (done ? ' mastered' : '');
+        div.innerHTML = '<div class="kb-item-head"><span>【' + item.subj + '】</span><span>' + (done ? '✅ OK' : '📌 待答') + '</span></div><div>' + item.q + '<br><strong style="color:#4ade80">答案：' + item.opts[item.ans] + '</strong></div>';
+        listEl.appendChild(div);
+      });
+    }
+
+    // --- Weakened Police AI ---
+    function spawnPoliceCar() {
+      const built = buildCarMesh({ style: 'muscle', bodyColor: 0x0f172a, accentColor: 0x3b82f6, isPolice: true });
+      const a = Math.random() * Math.PI * 2, d = 95 + Math.random() * 55;
+      const sx = Math.max(-WORLD_LIMIT + 40, Math.min(WORLD_LIMIT - 40, player.x + Math.cos(a) * d));
+      const sz = Math.max(-WORLD_LIMIT + 40, Math.min(WORLD_LIMIT - 40, player.z + Math.sin(a) * d));
+      built.group.position.set(sx, 0.2, sz); scene.add(built.group);
+      policeCars.push({ mesh: built.group, lightRed: built.lightRed, lightBlue: built.lightBlue, x: sx, z: sz, angle: 0, speed: 14, hp: 30 });
+    }
+    function clearPolice() { for (let i = 0; i < policeCars.length; i++) scene.remove(policeCars[i].mesh); policeCars.length = 0; }
+
+    // --- Particles & Weapons (Auto-Lock when On-Foot!) ---
+    const sparkGeo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+    function emitParticles(x, y, z, color, count, speedScale) {
+      const mat = new THREE.MeshBasicMaterial({ color: color });
+      for (let i = 0; i < count; i++) {
+        if (particles.length >= 42) break;
+        const m = new THREE.Mesh(sparkGeo, mat); m.position.set(x, y, z); scene.add(m);
+        particles.push({ mesh: m, vx: (Math.random() - 0.5) * speedScale, vy: 2.5 + Math.random() * speedScale * 0.6, vz: (Math.random() - 0.5) * speedScale, life: 0.4 + Math.random() * 0.3 });
+      }
+    }
+
+    function fireWeapon() {
+      if (stats.fireCooldown > 0 || gameState !== 'playing') return;
+      const ox = onFoot ? hero.x : player.x, oy = onFoot ? hero.y : player.y, oz = onFoot ? hero.z : player.z;
+      let aimAngle = onFoot ? hero.angle : player.angle;
+
+      // Auto-aim toward BOSS or nearest Police when On-Foot! (Makes fighting BOSS super fun!)
+      if (onFoot) {
+        if (boss.active && Math.hypot(boss.x - ox, boss.z - oz) < 165) {
+          aimAngle = Math.atan2(-(boss.x - ox), -(boss.z - oz));
+          hero.angle = aimAngle;
+        } else if (policeCars.length > 0 && Math.hypot(policeCars[0].x - ox, policeCars[0].z - oz) < 120) {
+          aimAngle = Math.atan2(-(policeCars[0].x - ox), -(policeCars[0].z - oz));
+          hero.angle = aimAngle;
+        }
+      }
+
+      const fwdX = -Math.sin(aimAngle), fwdZ = -Math.cos(aimAngle);
+      const dmgMult = (ammo.overchargeTimer > 0 ? 1.65 : 1.0) * (onFoot ? 1.25 : 1.0); // Slight damage boost on foot!
+
+      if (selectedWeapon === 0) {
+        stats.fireCooldown = 0.1;
+        const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 2.2), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+        bolt.position.set(ox + fwdX * 2.2, oy + 1.3, oz + fwdZ * 2.2); bolt.rotation.y = aimAngle; scene.add(bolt);
+        projectiles.push({ mesh: bolt, type: 'mg', x: bolt.position.x, y: bolt.position.y, z: bolt.position.z, vx: fwdX * 165, vz: fwdZ * 165, damage: 24 * dmgMult, life: 1.1 });
+        Sound.playTone(880, 320, 0.06, 'square', 0.07);
+      } else if (selectedWeapon === 1) {
+        if (ammo.rocket <= 0) { showToast('导弹耗尽！高架上有补给或进军火库', '#fde047'); stats.fireCooldown = 0.4; return; }
+        ammo.rocket--; stats.fireCooldown = 0.4; updateWeaponHud();
+        const r = new THREE.Mesh(new THREE.ConeGeometry(0.38, 2.4, 6), new THREE.MeshBasicMaterial({ color: 0xff2a85 })); r.rotation.x = -Math.PI / 2;
+        const w = new THREE.Group(); w.add(r); w.position.set(ox + fwdX * 2.5, oy + 1.4, oz + fwdZ * 2.5); w.rotation.y = aimAngle; scene.add(w);
+        projectiles.push({ mesh: w, type: 'rocket', x: w.position.x, y: w.position.y, z: w.position.z, vx: fwdX * 105, vz: fwdZ * 105, damage: 115 * dmgMult, life: 2.8 });
+        Sound.playTone(260, 740, 0.22, 'sawtooth', 0.12);
+      } else if (selectedWeapon === 2) {
+        if (ammo.emp <= 0) { showToast('EMP耗尽！', '#fde047'); stats.fireCooldown = 0.4; return; }
+        ammo.emp--; stats.fireCooldown = 0.7; updateWeaponHud();
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.35, 6, 22), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 }));
+        ring.rotation.x = Math.PI / 2; ring.position.set(ox, oy + 0.9, oz); scene.add(ring);
+        shockwaves.push({ mesh: ring, life: 0.45 });
+        Sound.playTone(620, 90, 0.35, 'sine', 0.15);
+        for (let i = policeCars.length - 1; i >= 0; i--) {
+          if (Math.hypot(policeCars[i].x - ox, policeCars[i].z - oz) < 34) { policeCars[i].hp -= 60; if (policeCars[i].hp <= 0) destroyPoliceCar(i, 'EMP击毁!'); }
+        }
+        if (boss.active && Math.hypot(boss.x - ox, boss.z - oz) < 40) { boss.stunTimer = 3.2; damageBoss(80 * dmgMult); }
+      } else if (selectedWeapon === 3) {
+        if (ammo.mine <= 0) { showToast('地雷耗尽！', '#fde047'); stats.fireCooldown = 0.4; return; }
+        ammo.mine--; stats.fireCooldown = 0.35; updateWeaponHud();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.45, 10), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+        const mx = ox - fwdX * 2.5, mz = oz - fwdZ * 2.5; m.position.set(mx, oy + 0.28, mz); scene.add(m);
+        mines.push({ mesh: m, x: mx, z: mz, life: 22 });
+      }
+    }
+
+    function destroyPoliceCar(idx, label) {
+      const cop = policeCars[idx]; if (!cop) return;
+      scene.remove(cop.mesh); policeCars.splice(idx, 1);
+      stats.takedowns++; stats.score += 600; stats.nitro = Math.min(100, stats.nitro + 30);
+      emitParticles(cop.x, 1.4, cop.z, 0xff2a85, 12, 20);
+      showToast((label || '击毁警车!') + ' +600', '#f472b6');
+    }
+
+    function triggerRoomInteraction(room) {
+      if (!room) return;
+      const actor = onFoot ? hero : player;
+      if (currentRoom) { actor.x = currentRoom.doorX; actor.z = currentRoom.doorZ + 4; currentRoom = null; showToast('已离开室内！', '#67e8f9'); roomPromptEl.classList.remove('show'); return; }
+      currentRoom = room; actor.x = room.x; actor.z = room.z + 2;
+      if (!onFoot) { player.vx = 0; player.vz = 0; player.speed = 0; }
+      if (room.type === 'safehouse') { stats.wanted = 0; stats.wantedHeat = 0; clearPolice(); stats.hp = stats.maxHp; showToast('安全屋：消星 + 满血！', '#4ade80'); }
+      else if (room.type === 'armory') { ammo.rocket = 20; ammo.emp = 10; ammo.mine = 14; ammo.overchargeTimer = 35; updateWeaponHud(); showToast('军火库：弹药全满 + 增伤！', '#fde047'); }
+      else { stats.score += 2000; stats.hp = stats.maxHp; stats.nitro = 100; showToast(room.label + '：+2,000 + 满状态！', '#f472b6'); }
+      Sound.playTone(460, 920, 0.24, 'sine', 0.14);
+    }
+
+    // --- Collision Helper (Buildings + Impassable Rivers & Crystal Lake!) ---
+    function isOnBridgeOrSkyway(x, z, y) {
+      if (y >= 6.0) return true; // On 12m Elevated Skyway!
+      for (let i = 0; i < bridgeSpans.length; i++) {
+        const b = bridgeSpans[i];
+        if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return true;
+      }
+      return false;
+    }
+
+    function resolveWorldCollisions(entity, radius, entityY, onDriveUpRamp) {
+      if (onDriveUpRamp) return false;
+      let hit = false;
+      const yCheck = entityY || 0;
+
+      // 1. Impassable Rivers (ONLY crossable via Bridges or 12m Skyway!)
+      if (!isOnBridgeOrSkyway(entity.x, entity.z, yCheck)) {
+        const dxR = entity.x - RIVER_X;
+        if (Math.abs(dxR) < RIVER_HALF + radius) {
+          entity.x = RIVER_X + (dxR >= 0 ? 1 : -1) * (RIVER_HALF + radius + 0.5);
+          if (entity.vx !== undefined) entity.vx *= -0.3;
+          hit = true;
+        }
+        const dzR = entity.z - RIVER_Z;
+        if (Math.abs(dzR) < RIVER_HALF + radius) {
+          entity.z = RIVER_Z + (dzR >= 0 ? 1 : -1) * (RIVER_HALF + radius + 0.5);
+          if (entity.vz !== undefined) entity.vz *= -0.3;
+          hit = true;
+        }
+        // 2. Impassable Crystal Lake Shoreline!
+        const lx = entity.x - (-145), lz = entity.z - 690, ld = Math.hypot(lx, lz);
+        if (ld < 150 + radius) {
+          const nx = lx / (ld || 1), nz = lz / (ld || 1);
+          entity.x = -145 + nx * (150 + radius + 0.5);
+          entity.z = 690 + nz * (150 + radius + 0.5);
+          if (entity.vx !== undefined) { entity.vx *= -0.25; entity.vz *= -0.25; }
+          hit = true;
+        }
+      }
+
+      // 3. Buildings & Dividing Mountain Ridges
+      for (let i = 0; i < buildingColliders.length; i++) {
+        const b = buildingColliders[i];
+        if (yCheck >= b.maxY - 3.2) continue;
+        if (entity.x + radius > b.minX && entity.x - radius < b.maxX && entity.z + radius > b.minZ && entity.z - radius < b.maxZ) {
+          const dxMin = Math.abs((entity.x + radius) - b.minX), dxMax = Math.abs(b.maxX - (entity.x - radius));
+          const dzMin = Math.abs((entity.z + radius) - b.minZ), dzMax = Math.abs(b.maxZ - (entity.z - radius));
+          const m = Math.min(dxMin, dxMax, dzMin, dzMax);
+          if (m === dxMin) { entity.x = b.minX - radius; if (entity.vx !== undefined) entity.vx *= -0.35; }
+          else if (m === dxMax) { entity.x = b.maxX + radius; if (entity.vx !== undefined) entity.vx *= -0.35; }
+          else if (m === dzMin) { entity.z = b.minZ - radius; if (entity.vz !== undefined) entity.vz *= -0.35; }
+          else { entity.z = b.maxZ + radius; if (entity.vz !== undefined) entity.vz *= -0.35; }
+          hit = true;
+        }
+      }
+
+      if (entity.x < -WORLD_LIMIT + 5) { entity.x = -WORLD_LIMIT + 5; hit = true; }
+      if (entity.x > WORLD_LIMIT - 5) { entity.x = WORLD_LIMIT - 5; hit = true; }
+      if (entity.z < -WORLD_LIMIT + 5) { entity.z = -WORLD_LIMIT + 5; hit = true; }
+      if (entity.z > WORLD_LIMIT - 5) { entity.z = WORLD_LIMIT - 5; hit = true; }
+      return hit;
+    }
+
+    function detectRegion(x, z) {
+      let best = REGIONS[0], bestD = 99999;
+      for (let i = 0; i < REGIONS.length; i++) { const d = Math.hypot(x - REGIONS[i].cx, z - REGIONS[i].cz); if (d < bestD) { bestD = d; best = REGIONS[i]; } }
+      return best;
+    }
+
+    // --- Game Flow ---
+    function startGame() {
+      Sound.init();
+      stats.score = 0; stats.combo = 1.0; stats.comboTimer = 0; stats.takedowns = 0;
+      stats.checkpoints = 0; stats.checkpointsVisited = 0; stats.bossesDefeated = 0;
+      stats.wanted = 0; stats.wantedHeat = 0;
+      ammo.rocket = 16; ammo.emp = 8; ammo.mine = 12; ammo.overchargeTimer = 0;
+      currentRoom = null; currentRegionId = 'CBD'; onFoot = false; pendingBossTier = -1;
+      hero.mesh.visible = false; btnToggleFoot.textContent = '🚶 下车';
+      if (boss.active) { boss.active = false; boss.mesh.visible = false; bossHudEl.classList.remove('active'); }
+
+      spawnPlayerCar(false); clearPolice(); setCheckpointByIndex(0);
+      updateWeaponHud(); updateMissionHud(); syncGradeUI();
+
+      gameState = 'playing';
+      startModal.classList.add('hidden'); pauseModal.classList.add('hidden'); studyModal.classList.add('hidden'); gameoverModal.classList.add('hidden');
+      hudEl.classList.add('active'); touchControlsEl.classList.add('active');
+      showToast(STORY_CAMPAIGNS[selectedStoryIdx].title + ' · ' + GRADE_LABELS[gradeLevel] + '题库', '#67e8f9');
+      showRadio('VEX · 剧情启动', '欢迎来到六域大世界！河流不可直接涉水，请走跨河大桥或 14m 宽体高架匝道；每经过 3 个 Checkpoint 自动触发剧情 BOSS！', '', 5.5);
+    }
+
+    function endGame(reasonTitle, reasonSub) {
+      gameState = 'gameover';
+      if (stats.score > stats.bestScore) { stats.bestScore = Math.floor(stats.score); bestRecordEl.textContent = '历史最高分：' + stats.bestScore.toLocaleString(); try { localStorage.setItem('neon_vice6_best', String(stats.bestScore)); } catch (e) {} }
+      document.getElementById('gameover-title').textContent = reasonTitle; document.getElementById('gameover-sub').textContent = reasonSub;
+      document.getElementById('final-score').textContent = Math.floor(stats.score).toLocaleString();
+      document.getElementById('final-takedowns').textContent = String(stats.takedowns);
+      document.getElementById('final-checkpoints').textContent = String(stats.checkpoints);
+      hudEl.classList.remove('active'); touchControlsEl.classList.remove('active'); gameoverModal.classList.remove('hidden');
+    }
+
+    function resetCarToRoad() {
+      currentRoom = null;
+      if (onFoot) { hero.x = 0; hero.z = 24; hero.y = 0.2; }
+      player.x = 0; player.z = 24; player.y = 0.2; player.vy = 0; player.vx = 0; player.vz = 0; player.speed = 0;
+      showToast('已复位至 CBD 大道', '#67e8f9');
+    }
+    function cycleCarInGame() { selectedCarIdx = (selectedCarIdx + 1) % CAR_PRESETS.length; spawnPlayerCar(true); showToast('切换战车：' + CAR_PRESETS[selectedCarIdx].name, '#fde047'); }
+
+    // --- UI Listeners ---
+    document.querySelectorAll('.grade-btn').forEach(function (b) {
+      b.addEventListener('click', function () { gradeLevel = b.getAttribute('data-grade'); syncGradeUI(); });
+    });
+    document.querySelectorAll('.story-card').forEach(function (card) {
+      card.addEventListener('click', function () { document.querySelectorAll('.story-card').forEach(function (c) { c.classList.remove('selected'); }); card.classList.add('selected'); selectedStoryIdx = parseInt(card.getAttribute('data-story'), 10) || 0; renderStoryBrief(); });
+    });
+    document.querySelectorAll('.car-card').forEach(function (card) {
+      card.addEventListener('click', function () { document.querySelectorAll('.car-card').forEach(function (c) { c.classList.remove('selected'); }); card.classList.add('selected'); selectedCarIdx = parseInt(card.getAttribute('data-car'), 10) || 0; });
+    });
+    steerSliderStart.addEventListener('input', function () { syncSteerSliders(parseFloat(steerSliderStart.value)); });
+    steerSliderPause.addEventListener('input', function () { syncSteerSliders(parseFloat(steerSliderPause.value)); });
+    document.querySelectorAll('.weapon-chip').forEach(function (btn) { btn.addEventListener('click', function () { selectedWeapon = parseInt(btn.getAttribute('data-weapon'), 10) || 0; updateWeaponHud(); }); });
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-play-again').addEventListener('click', startGame);
+    document.getElementById('btn-swap-car').addEventListener('click', cycleCarInGame);
+    btnToggleFoot.addEventListener('click', toggleOnFoot);
+    document.getElementById('btn-study').addEventListener('click', function () { if (gameState === 'playing') openQuizModal('free', null); });
+    document.getElementById('btn-close-study-1').addEventListener('click', closeStudyModal);
+    document.getElementById('btn-close-study-2').addEventListener('click', closeStudyModal);
+    document.getElementById('btn-next-quiz').addEventListener('click', function () { renderQuizQuestion(pickRandomQuestion(), null); });
+    document.getElementById('tab-quiz').addEventListener('click', function () {
+      document.getElementById('tab-quiz').classList.add('active'); document.getElementById('tab-encyclopedia').classList.remove('active');
+      document.getElementById('pane-quiz').style.display = 'block'; document.getElementById('pane-encyclopedia').style.display = 'none';
+    });
+    document.getElementById('tab-encyclopedia').addEventListener('click', function () {
+      document.getElementById('tab-encyclopedia').classList.add('active'); document.getElementById('tab-quiz').classList.remove('active');
+      document.getElementById('pane-encyclopedia').style.display = 'block'; document.getElementById('pane-quiz').style.display = 'none';
+      renderEncyclopedia();
+    });
+
+    roomActionBtn.addEventListener('click', function () { if (currentRoom) triggerRoomInteraction(currentRoom); else if (nearbyRoom) triggerRoomInteraction(nearbyRoom); });
+    document.getElementById('btn-back-menu').addEventListener('click', function () { gameoverModal.classList.add('hidden'); startModal.classList.remove('hidden'); gameState = 'menu'; });
+    document.getElementById('btn-pause').addEventListener('click', function () { if (gameState === 'playing') { gameState = 'paused'; pauseModal.classList.remove('hidden'); } });
+    document.getElementById('btn-resume').addEventListener('click', function () { if (gameState === 'paused') { pauseModal.classList.add('hidden'); gameState = 'playing'; } });
+    document.getElementById('btn-reset-car').addEventListener('click', function () { resetCarToRoad(); pauseModal.classList.add('hidden'); gameState = 'playing'; });
+    document.getElementById('btn-restart-from-pause').addEventListener('click', function () { pauseModal.classList.add('hidden'); hudEl.classList.remove('active'); touchControlsEl.classList.remove('active'); startModal.classList.remove('hidden'); gameState = 'menu'; });
+    document.getElementById('btn-cam').addEventListener('click', function () { camMode = (camMode + 1) % 3; showToast(['追尾视角', '远景视角', '第一视角'][camMode], '#38bdf8'); });
+    document.getElementById('btn-quality').addEventListener('click', function () { highQuality = !highQuality; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, highQuality ? 1.75 : 1.25)); showToast(highQuality ? '高清画质' : '极速 60FPS 流畅模式', '#fde047'); });
+    document.getElementById('btn-mute').addEventListener('click', function () { muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊'; });
+
+    window.addEventListener('keydown', function (e) {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') input.gas = true;
+      if (k === 's' || e.key === 'ArrowDown') input.brake = true;
+      if (k === 'a' || e.key === 'ArrowLeft') input.left = true;
+      if (k === 'd' || e.key === 'ArrowRight') input.right = true;
+      if (e.code === 'Space') { input.drift = true; if (gameState === 'playing') e.preventDefault(); }
+      if (e.key === 'Shift') input.nitro = true;
+      if (k === 'f' || k === 'e') input.fire = true;
+      if (k === 't' && gameState === 'playing') toggleOnFoot();
+      if (k === '1') { selectedWeapon = 0; updateWeaponHud(); }
+      if (k === '2') { selectedWeapon = 1; updateWeaponHud(); }
+      if (k === '3') { selectedWeapon = 2; updateWeaponHud(); }
+      if (k === '4') { selectedWeapon = 3; updateWeaponHud(); }
+      if (k === 'v' && gameState === 'playing') cycleCarInGame();
+      if (k === 'k' && gameState === 'playing') openQuizModal('free', null);
+      if (k === 'g' && gameState === 'playing') { if (currentRoom) triggerRoomInteraction(currentRoom); else if (nearbyRoom) triggerRoomInteraction(nearbyRoom); }
+      if (k === 'c' && gameState === 'playing') { camMode = (camMode + 1) % 3; showToast(['追尾视角', '远景视角', '第一视角'][camMode], '#38bdf8'); }
+      if (k === 'r' && gameState === 'playing') resetCarToRoad();
+      if (k === 'm') { muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊'; }
+      if (k === 'p' || e.key === 'Escape') {
+        if (gameState === 'study') closeStudyModal();
+        else if (gameState === 'playing') { gameState = 'paused'; pauseModal.classList.remove('hidden'); }
+        else if (gameState === 'paused') { pauseModal.classList.add('hidden'); gameState = 'playing'; }
+      }
+    });
+    window.addEventListener('keyup', function (e) {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') input.gas = false;
+      if (k === 's' || e.key === 'ArrowDown') input.brake = false;
+      if (k === 'a' || e.key === 'ArrowLeft') input.left = false;
+      if (k === 'd' || e.key === 'ArrowRight') input.right = false;
+      if (e.code === 'Space') input.drift = false;
+      if (e.key === 'Shift') input.nitro = false;
+      if (k === 'f' || k === 'e') input.fire = false;
+    });
+
+    const steerPad = document.getElementById('steer-pad'), steerKnob = document.getElementById('steer-knob');
+    let steerPointerId = null;
+    function updateSteerFromPos(cx, cy) {
+      const r = steerPad.getBoundingClientRect(), maxX = r.width * 0.38, maxY = r.height * 0.35;
+      const clX = Math.max(-1, Math.min(1, (cx - (r.left + r.width * 0.5)) / maxX));
+      const clY = Math.max(-1, Math.min(1, (cy - (r.top + r.height * 0.5)) / maxY));
+      input.steerAxis = clX; input.steerY = clY;
+      steerKnob.style.transform = 'translate(calc(-50% + ' + (clX * maxX * 0.85) + 'px), calc(-50% + ' + (onFoot ? clY * maxY * 0.65 : 0) + 'px))';
+    }
+    steerPad.addEventListener('pointerdown', function (e) { Sound.init(); steerPointerId = e.pointerId; steerPad.setPointerCapture(e.pointerId); updateSteerFromPos(e.clientX, e.clientY); });
+    steerPad.addEventListener('pointermove', function (e) { if (e.pointerId === steerPointerId) updateSteerFromPos(e.clientX, e.clientY); });
+    function relSteer(e) { if (e.pointerId !== steerPointerId) return; steerPointerId = null; input.steerAxis = 0; input.steerY = 0; steerKnob.style.transform = 'translate(-50%, -50%)'; }
+    steerPad.addEventListener('pointerup', relSteer); steerPad.addEventListener('pointercancel', relSteer);
+
+    function bindHold(id, key) {
+      const el = document.getElementById(id), ids = new Set();
+      el.addEventListener('pointerdown', function (e) { Sound.init(); e.preventDefault(); ids.add(e.pointerId); el.setPointerCapture(e.pointerId); input[key] = true; el.classList.add('pressed'); });
+      function rel(e) { ids.delete(e.pointerId); if (ids.size === 0) { input[key] = false; el.classList.remove('pressed'); } }
+      el.addEventListener('pointerup', rel); el.addEventListener('pointercancel', rel);
+    }
+    bindHold('btn-gas', 'gas'); bindHold('btn-brake', 'brake'); bindHold('btn-drift', 'drift'); bindHold('btn-nitro', 'nitro'); bindHold('btn-fire', 'fire');
+
+    // --- Minimap ---
+    function drawMinimap() {
+      const w = minimapCanvas.width, h = minimapCanvas.height, cx = w * 0.5, cy = h * 0.5, scale = 0.085;
+      const ax = onFoot ? hero.x : player.x, az = onFoot ? hero.z : player.z, aAng = onFoot ? hero.angle : player.angle;
+      minimapCtx.clearRect(0, 0, w, h); minimapCtx.fillStyle = 'rgba(10, 6, 28, 0.92)'; minimapCtx.fillRect(0, 0, w, h);
+      minimapCtx.save(); minimapCtx.translate(cx, cy); minimapCtx.rotate(aAng);
+
+      minimapCtx.fillStyle = 'rgba(2, 132, 199, 0.65)';
+      minimapCtx.fillRect((RIVER_X - RIVER_HALF - ax) * scale, -180, RIVER_HALF * 2 * scale, 360);
+      minimapCtx.fillRect(-180, (RIVER_Z - RIVER_HALF - az) * scale, 360, RIVER_HALF * 2 * scale);
+      minimapCtx.beginPath(); minimapCtx.arc((-145 - ax) * scale, (690 - az) * scale, 150 * scale, 0, Math.PI * 2); minimapCtx.fill();
+
+      minimapCtx.strokeStyle = 'rgba(250, 204, 21, 0.55)'; minimapCtx.lineWidth = 3;
+      minimapCtx.beginPath(); minimapCtx.moveTo(-ax * scale, -180); minimapCtx.lineTo(-ax * scale, 180); minimapCtx.stroke();
+      minimapCtx.beginPath(); minimapCtx.moveTo(-180, -az * scale); minimapCtx.lineTo(180, -az * scale); minimapCtx.stroke();
+
+      for (let i = 0; i < REGIONS.length; i++) {
+        minimapCtx.fillStyle = REGIONS[i].color;
+        minimapCtx.beginPath(); minimapCtx.arc((REGIONS[i].cx - ax) * scale, (REGIONS[i].cz - az) * scale, 4, 0, Math.PI * 2); minimapCtx.fill();
+      }
+      const cpx = (checkpoint.x - ax) * scale, cpz = (checkpoint.z - az) * scale, d = Math.hypot(cpx, cpz), cl = Math.min(d, 64);
+      minimapCtx.fillStyle = '#00f0ff';
+      minimapCtx.beginPath(); minimapCtx.arc(d > 0.1 ? (cpx / d) * cl : 0, d > 0.1 ? (cpz / d) * cl : 0, 5, 0, Math.PI * 2); minimapCtx.fill();
+
+      if (boss.active) {
+        minimapCtx.fillStyle = '#ef4444';
+        minimapCtx.beginPath(); minimapCtx.arc((boss.x - ax) * scale, (boss.z - az) * scale, 6, 0, Math.PI * 2); minimapCtx.fill();
+      }
+      minimapCtx.restore();
+
+      minimapCtx.fillStyle = '#fde047';
+      minimapCtx.beginPath(); minimapCtx.moveTo(cx, cy - 7); minimapCtx.lineTo(cx - 5, cy + 6); minimapCtx.lineTo(cx + 5, cy + 6); minimapCtx.closePath(); minimapCtx.fill();
+    }
+
+    function updateWorldNPCs(dt) {
+      metroTrain.z += metroTrain.speed * dt; if (metroTrain.z > 760) metroTrain.z = -760; metroTrain.group.position.z = metroTrain.z;
+      for (let i = 0; i < spinningBlades.length; i++) spinningBlades[i].rotation.z -= dt * 1.2;
+
+      const ax = onFoot ? hero.x : player.x, az = onFoot ? hero.z : player.z;
+      for (let i = 0; i < pedestrians.length; i++) {
+        const pd = pedestrians[i];
+        if (Math.abs(pd.x - ax) > 260 || Math.abs(pd.z - az) > 260) continue;
+        if (pd.axis === 'x') pd.x += pd.speed * dt * pd.dirSign; else pd.z += pd.speed * dt * pd.dirSign;
+        if (Math.hypot(pd.x - pd.cx, pd.z - pd.cz) > 100) pd.dirSign *= -1;
+        pd.mesh.position.set(pd.x, getTerrainHeight(pd.x, pd.z) + 0.25, pd.z);
+      }
+      for (let i = 0; i < civilianCars.length; i++) {
+        const cv = civilianCars[i];
+        cv.x += -Math.sin(cv.angle) * cv.speed * dt; cv.z += -Math.cos(cv.angle) * cv.speed * dt;
+        if (cv.x > 840) cv.x = -840; if (cv.x < -840) cv.x = 840;
+        if (cv.z > 840) cv.z = -840; if (cv.z < -840) cv.z = 840;
+        cv.mesh.position.set(cv.x, getTerrainHeight(cv.x, cv.z) + 0.2, cv.z);
+      }
+    }
+
+    // --- Main Loop ---
+    let lastTime = performance.now();
+
+    function updateGame(dt, timeSec) {
+      const preset = CAR_PRESETS[selectedCarIdx];
+      if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) eventToast.classList.remove('show'); }
+      if (radioTimer > 0) { radioTimer -= dt; if (radioTimer <= 0) radioBanner.classList.remove('show'); }
+
+      updateWorldNPCs(dt);
+
+      if (gameState === 'menu') {
+        camera.position.set(Math.sin(timeSec * 0.18) * 110, 48, Math.cos(timeSec * 0.18) * 110);
+        camera.lookAt(0, 12, 0); return;
+      }
+      if (gameState !== 'playing') return;
+
+      if (player.invuln > 0) player.invuln -= dt;
+      if (stats.fireCooldown > 0) stats.fireCooldown -= dt;
+      if (ammo.overchargeTimer > 0) ammo.overchargeTimer -= dt;
+      if (input.fire) fireWeapon();
+
+      let activeDeckName = null, onDriveUpRamp = false;
+
+      if (onFoot) {
+        // --- ON-FOOT HERO MOVEMENT (Ultra-Agile for BOSS Fights!) ---
+        const moveSpd = input.drift ? 32 : 21;
+        let mx = 0, mz = 0;
+        if (input.gas) mz -= 1;
+        if (input.brake) mz += 1;
+        if (input.left) mx -= 1;
+        if (input.right) mx += 1;
+        if (Math.abs(input.steerAxis) > 0.1) mx = input.steerAxis;
+        if (Math.abs(input.steerY) > 0.1) mz = input.steerY;
+
+        if (mx !== 0 || mz !== 0) {
+          const len = Math.hypot(mx, mz); mx /= len; mz /= len;
+          // Move relative to current camera yaw
+          const camYaw = hero.angle;
+          const worldDx = mx * Math.cos(camYaw) + mz * Math.sin(camYaw);
+          const worldDz = -mx * Math.sin(camYaw) + mz * Math.cos(camYaw);
+          hero.x += worldDx * moveSpd * dt;
+          hero.z += worldDz * moveSpd * dt;
+          if (!boss.active) hero.angle = Math.atan2(-worldDx, -worldDz);
+          hero.phase += dt * 12;
+          hero.legL.rotation.x = Math.sin(hero.phase) * 0.65;
+          hero.legR.rotation.x = -Math.sin(hero.phase) * 0.65;
+        }
+        // Jump on foot!
+        const surfY = getTerrainHeight(hero.x, hero.z) + 0.2;
+        if (input.nitro && hero.y <= surfY + 0.2 && hero.vy <= 0) { hero.vy = 14; Sound.playTone(320, 620, 0.12, 'sine', 0.1); }
+        if (hero.y > surfY || hero.vy > 0) {
+          hero.vy -= 32 * dt; hero.y += hero.vy * dt;
+          if (hero.y <= surfY) { hero.y = surfY; hero.vy = 0; }
+        } else hero.y = surfY;
+
+        resolveWorldCollisions(hero, 1.0, hero.y, false);
+        hero.mesh.position.set(hero.x, hero.y, hero.z);
+        hero.mesh.rotation.y = hero.angle;
+        speedNumEl.textContent = (mx !== 0 || mz !== 0) ? (input.drift ? '32' : '21') : '0';
+      } else {
+        // --- DRIVING MODE ---
+        let rawSteer = input.steerAxis; if (input.left) rawSteer = -1; if (input.right) rawSteer = 1;
+        const curvedSteer = Math.sign(rawSteer) * Math.pow(Math.abs(rawSteer), 1.3);
+        player.smoothSteer += (curvedSteer - player.smoothSteer) * Math.min(1, dt * 9.5);
+
+        const usingNitro = input.nitro && stats.nitro > 2 && (input.gas || player.speed > 6);
+        const maxSpd = preset.maxSpeed * (usingNitro ? 1.4 : 1.0);
+        const fwdX = -Math.sin(player.angle), fwdZ = -Math.cos(player.angle);
+
+        if (input.gas || usingNitro) {
+          const bm = usingNitro ? 1.88 : 1.0;
+          player.vx += fwdX * preset.accel * bm * dt; player.vz += fwdZ * preset.accel * bm * dt;
+        }
+        if (input.brake) {
+          const dot = player.vx * fwdX + player.vz * fwdZ;
+          if (dot > 2) { player.vx *= Math.max(0, 1 - 4.4 * dt); player.vz *= Math.max(0, 1 - 4.4 * dt); }
+          else { player.vx -= fwdX * 22 * dt; player.vz -= fwdZ * 22 * dt; }
+        }
+
+        if (usingNitro) stats.nitro = Math.max(0, stats.nitro - 24 * dt);
+        else stats.nitro = Math.min(100, stats.nitro + 10 * dt);
+        if (player.flames) { player.flames.visible = usingNitro; if (usingNitro) player.flames.scale.set(1, 1, 0.8 + Math.random() * 0.6); }
+
+        const spdNow = Math.hypot(player.vx, player.vz);
+        const steerDir = (player.vx * fwdX + player.vz * fwdZ) >= -1 ? 1 : -1;
+        if (spdNow > 0.8) player.angle -= player.smoothSteer * preset.turnRate * steerSensitivity * (input.drift ? 1.38 : 1.0) * Math.min(1, spdNow / 14) * steerDir * dt;
+
+        const nFwdX = -Math.sin(player.angle), nFwdZ = -Math.cos(player.angle), rX = Math.cos(player.angle), rZ = -Math.sin(player.angle);
+        const vFwd = player.vx * nFwdX + player.vz * nFwdZ, vLat = player.vx * rX + player.vz * rZ;
+        const latDamp = player.airborne ? 0.985 : (input.drift ? preset.driftGrip : 0.82);
+        const keptFwd = Math.max(-24, Math.min(maxSpd, vFwd * Math.pow(input.gas || usingNitro ? 0.992 : 0.976, dt * 60)));
+        player.vx = nFwdX * keptFwd + rX * (vLat * Math.pow(latDamp, dt * 60));
+        player.vz = nFwdZ * keptFwd + rZ * (vLat * Math.pow(latDamp, dt * 60));
+        player.speed = Math.hypot(player.vx, player.vz);
+        player.x += player.vx * dt; player.z += player.vz * dt;
+
+        // Elevation: Terrain + Decks + Reliable Park Jump Ramps & Wide Drive-Up Ramps!
+        let surfaceHeight = getTerrainHeight(player.x, player.z) + 0.2;
+        for (let i = 0; i < drivableDecks.length; i++) {
+          const dk = drivableDecks[i];
+          if (player.x >= dk.minX && player.x <= dk.maxX && player.z >= dk.minZ && player.z <= dk.maxZ) {
+            if (player.y >= dk.y - 3.6 && dk.y > surfaceHeight) { surfaceHeight = dk.y; activeDeckName = dk.name; }
+          }
+        }
+        for (let i = 0; i < ramps.length; i++) {
+          const r = ramps[i];
+          const dx = player.x - r.x, dz = player.z - r.z, cosA = Math.cos(-r.angle), sinA = Math.sin(-r.angle);
+          const lx = dx * cosA - dz * sinA, lz = dx * sinA + dz * cosA;
+          if (Math.abs(lx) < r.halfW && Math.abs(lz) < r.halfL) {
+            const t = Math.max(0, Math.min(1, (r.halfL - lz) / (r.halfL * 2)));
+            const rY = r.baseY + t * r.height;
+            if (r.type === 'driveup') {
+              if (player.y >= rY - 4.5 && player.y <= rY + 4.5) { surfaceHeight = Math.max(surfaceHeight, rY); onDriveUpRamp = true; }
+            } else {
+              // FIXED PARK JUMP RAMP: Always smoothly elevates car and reliably launches onto deck!
+              if (player.y >= rY - 3.8) {
+                surfaceHeight = Math.max(surfaceHeight, rY);
+                onDriveUpRamp = true; // Never snag on nearby deck lip during launch!
+                if (t > 0.72 && player.speed > 14 && player.vy < 18) {
+                  player.vy = Math.min(34, 21 + player.speed * 0.26);
+                  player.airborne = true;
+                  Sound.playTone(280, 680, 0.25, 'triangle', 0.13);
+                }
+              }
+            }
+          }
+        }
+
+        if (player.y > surfaceHeight + 0.08 || player.vy > 0) {
+          player.vy -= 29 * dt; player.y += player.vy * dt;
+          if (player.y <= surfaceHeight) {
+            player.y = surfaceHeight;
+            if (player.airborne && player.airTime > 0.38) {
+              const pts = Math.floor(800 * stats.combo); stats.score += pts; stats.nitro = Math.min(100, stats.nitro + 35);
+              showToast('闭环飞跃特技 AIR STUNT! +' + pts, '#fde047');
+            }
+            player.vy = 0; player.airborne = false; player.airTime = 0;
+          } else { player.airborne = true; player.airTime += dt; }
+        } else { player.y = surfaceHeight; }
+
+        resolveWorldCollisions(player, 2.0, player.y, onDriveUpRamp);
+        player.mesh.position.set(player.x, player.y, player.z);
+        player.mesh.rotation.y = player.angle + player.driftVisual;
+        player.mesh.rotation.x = player.airborne ? Math.max(-0.35, Math.min(0.42, player.vy * 0.02)) : 0;
+        speedNumEl.textContent = String(Math.round(player.speed * 3.6));
+      }
+
+      const actor = onFoot ? hero : player;
+      const reg = detectRegion(actor.x, actor.z);
+      if (reg.id !== currentRegionId) { currentRegionId = reg.id; showToast('进入区域：' + reg.name, reg.color); }
+
+      // Rooms
+      nearbyRoom = null;
+      if (actor.y < 3.0) {
+        for (let i = 0; i < enterableRooms.length; i++) {
+          const rm = enterableRooms[i];
+          if (Math.hypot(actor.x - rm.x, actor.z - rm.z) < 10.5 && !currentRoom) triggerRoomInteraction(rm);
+          else if (Math.hypot(actor.x - rm.doorX, actor.z - rm.doorZ) < 11.5 && !currentRoom) nearbyRoom = rm;
+        }
+      }
+      if (currentRoom && Math.hypot(actor.x - currentRoom.x, actor.z - currentRoom.z) > 15) currentRoom = null;
+      if (currentRoom) { roomPromptEl.classList.add('show'); roomActionBtn.textContent = '🚪 离开 ' + currentRoom.label.split(' · ')[0] + ' (G)'; }
+      else if (nearbyRoom) { roomPromptEl.classList.add('show'); roomActionBtn.textContent = '🚪 进入 ' + nearbyRoom.label + ' (G)'; }
+      else roomPromptEl.classList.remove('show');
+
+      zonePillEl.textContent = (activeDeckName ? '🛣️ ' + activeDeckName : reg.name) + ' · 海拔 ' + Math.round(actor.y) + 'm';
+      guidePivot.position.set(actor.x, actor.y + 3.6 + Math.sin(timeSec * 5) * 0.2, actor.z);
+      guidePivot.rotation.y = Math.atan2(checkpoint.x - actor.x, checkpoint.z - actor.z) + Math.PI;
+
+      // CHECKPOINT QUIZ
+      checkpoint.ring.rotation.z = timeSec * 2.2;
+      if (Math.hypot(actor.x - checkpoint.x, actor.z - checkpoint.z) < 9.5 && Math.abs(actor.y - checkpoint.y) < 5.0) {
+        openQuizModal('checkpoint', checkpoint.info);
+        return;
+      }
+
+      // Skyway Treasures
+      for (let i = 0; i < pickups.length; i++) {
+        const pk = pickups[i];
+        if (!pk.active) { pk.respawn -= dt; if (pk.respawn <= 0) { pk.active = true; pk.mesh.visible = true; } continue; }
+        pk.mesh.rotation.y = timeSec * 2.8;
+        if (Math.hypot(actor.x - pk.x, actor.z - pk.z) < 5.2 && Math.abs(actor.y - pk.y) < 4.0) {
+          pk.active = false; pk.mesh.visible = false; pk.respawn = 20;
+          if (pk.type === 'treasure') { stats.score += 500; showToast('✨ 高架黄金宝箱 +500！', '#fde047'); }
+          else if (pk.type === 'nitro') { stats.nitro = 100; showToast('⚡ 高架氮气满格！', '#f472b6'); }
+          else { ammo.rocket += 4; ammo.emp += 2; updateWeaponHud(); showToast('🚀 高架弹药补给！', '#22d3ee'); }
+          Sound.playTone(540, 1080, 0.16, 'sine', 0.12);
+        }
+      }
+
+      // BOSS AI
+      if (boss.active) {
+        const dx = actor.x - boss.x, dz = actor.z - boss.z, dist = Math.hypot(dx, dz) || 1;
+        boss.turret.rotation.y = Math.atan2(-dx, -dz) - boss.angle;
+        boss.shieldMesh.rotation.y = timeSec * 1.5;
+        if (boss.stunTimer > 0) boss.stunTimer -= dt;
+        else {
+          const desiredA = Math.atan2(-dx, -dz);
+          let diff = desiredA - boss.angle; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+          boss.angle += Math.max(-1.2 * dt, Math.min(1.2 * dt, diff));
+          if (dist > 34) { boss.x += -Math.sin(boss.angle) * 20 * dt; boss.z += -Math.cos(boss.angle) * 20 * dt; }
+          boss.fireTimer -= dt;
+          if (boss.fireTimer <= 0 && dist < 160) {
+            boss.fireTimer = 2.2;
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.95, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a85 }));
+            orb.position.set(boss.x, getTerrainHeight(boss.x, boss.z) + 2.8, boss.z); scene.add(orb);
+            bossProjectiles.push({ mesh: orb, x: boss.x, z: boss.z, vx: (dx / dist) * 52, vz: (dz / dist) * 52, life: 3.0 });
+          }
+        }
+        boss.mesh.position.set(boss.x, getTerrainHeight(boss.x, boss.z) + 0.2, boss.z);
+        boss.mesh.rotation.y = boss.angle;
+      }
+
+      for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+        const bp = bossProjectiles[i]; bp.life -= dt;
+        if (bp.life <= 0) { scene.remove(bp.mesh); bossProjectiles.splice(i, 1); continue; }
+        bp.x += bp.vx * dt; bp.z += bp.vz * dt; bp.mesh.position.set(bp.x, getTerrainHeight(bp.x, bp.z) + 1.4, bp.z);
+        if (Math.hypot(bp.x - actor.x, bp.z - actor.z) < 3.4 && actor.y < 4.0) {
+          if (player.invuln <= 0) { stats.hp -= 10; player.invuln = 0.5; flashScreen('rgba(239, 68, 68, 0.3)', 0.4); }
+          scene.remove(bp.mesh); bossProjectiles.splice(i, 1);
+        }
+      }
+
+      // Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const pr = projectiles[i]; pr.life -= dt;
+        if (pr.life <= 0) { scene.remove(pr.mesh); projectiles.splice(i, 1); continue; }
+        if (pr.type === 'rocket') {
+          let tx = boss.active ? boss.x : (policeCars.length > 0 ? policeCars[0].x : null);
+          let tz = boss.active ? boss.z : (policeCars.length > 0 ? policeCars[0].z : null);
+          if (tx !== null) {
+            const dx = tx - pr.x, dz = tz - pr.z, l = Math.hypot(dx, dz) || 1;
+            pr.vx += ((dx / l) * 120 - pr.vx) * Math.min(1, dt * 6); pr.vz += ((dz / l) * 120 - pr.vz) * Math.min(1, dt * 6);
+            pr.mesh.rotation.y = Math.atan2(-pr.vx, -pr.vz);
+          }
+        }
+        pr.x += pr.vx * dt; pr.z += pr.vz * dt; pr.mesh.position.set(pr.x, pr.y, pr.z);
+        let hit = false;
+        if (boss.active && Math.hypot(boss.x - pr.x, boss.z - pr.z) < 7.5) { damageBoss(pr.damage); emitParticles(pr.x, 2.2, pr.z, 0xfde047, 5, 14); hit = true; }
+        if (!hit) {
+          for (let j = policeCars.length - 1; j >= 0; j--) {
+            if (Math.hypot(policeCars[j].x - pr.x, policeCars[j].z - pr.z) < 4.0) { policeCars[j].hp -= pr.damage; if (policeCars[j].hp <= 0) destroyPoliceCar(j, '击毁警车!'); hit = true; break; }
+          }
+        }
+        if (hit) { scene.remove(pr.mesh); projectiles.splice(i, 1); }
+      }
+
+      for (let i = mines.length - 1; i >= 0; i--) {
+        const mn = mines[i]; mn.life -= dt; mn.mesh.rotation.y = timeSec * 4;
+        if (mn.life <= 0) { scene.remove(mn.mesh); mines.splice(i, 1); continue; }
+        if (boss.active && Math.hypot(boss.x - mn.x, boss.z - mn.z) < 7.5) { damageBoss(95); scene.remove(mn.mesh); mines.splice(i, 1); continue; }
+      }
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i]; sw.life -= dt;
+        if (sw.life <= 0) { scene.remove(sw.mesh); shockwaves.splice(i, 1); continue; }
+        const p = 1 - sw.life / 0.45; sw.mesh.scale.setScalar(1 + p * 12); sw.mesh.material.opacity = Math.max(0, 1 - p);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i]; pt.life -= dt;
+        if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(i, 1); continue; }
+        pt.vy -= 18 * dt; pt.mesh.position.x += pt.vx * dt; pt.mesh.position.y = Math.max(0.2, pt.mesh.position.y + pt.vy * dt); pt.mesh.position.z += pt.vz * dt;
+      }
+
+      if (stats.hp <= 0) { stats.hp = 0; endGame('耐久耗尽', '进安全屋或答对题目可立刻回血！'); return; }
+
+      // Camera Follow (Works seamlessly for both Car & On-Foot!)
+      const cFwdX = -Math.sin(actor.angle), cFwdZ = -Math.cos(actor.angle);
+      const distBack = onFoot ? 8.5 : (currentRoom ? 9.5 : (camMode === 1 ? 20.0 : 13.0));
+      const heightUp = onFoot ? 4.4 : (currentRoom ? 4.8 : (camMode === 1 ? 9.0 : 5.6));
+      camera.position.x += (actor.x - cFwdX * distBack - camera.position.x) * Math.min(1, dt * 8);
+      camera.position.z += (actor.z - cFwdZ * distBack - camera.position.z) * Math.min(1, dt * 8);
+      camera.position.y += (actor.y + heightUp - camera.position.y) * Math.min(1, dt * 8);
+      camera.lookAt(actor.x + cFwdX * 10, actor.y + 1.6, actor.z + cFwdZ * 10);
+
+      scoreValEl.textContent = Math.floor(stats.score).toLocaleString();
+      comboValEl.textContent = 'x' + stats.combo.toFixed(1);
+      takedownValEl.textContent = '击毁 ' + stats.takedowns;
+      nitroFillEl.style.width = Math.max(0, Math.min(100, stats.nitro)) + '%';
+      const hpPct = Math.max(0, Math.min(100, (stats.hp / stats.maxHp) * 100));
+      hpFillEl.style.width = hpPct + '%';
+      hpFillEl.style.background = hpPct < 30 ? 'linear-gradient(90deg, #ef4444, #f97316)' : 'linear-gradient(90deg, #22c55e, #4ade80)';
+      drawMinimap();
+      Sound.update(Math.min(1, player.speed / preset.maxSpeed), input.nitro);
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
+      updateGame(dt, now * 0.001);
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', function () {
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    window.addEventListener('load', function () {
+      spawnPlayerCar(false); setCheckpointByIndex(0); updateWeaponHud(); updateMissionHud(); requestAnimationFrame(animate);
+    });
+  })();
+  </script>
+</body>
+</html>

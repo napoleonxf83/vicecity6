@@ -1,0 +1,10 @@
+{
+  "name": "NEON VICE 6 — 3D 霓虹开放都市",
+  "short_name": "NEON VICE 6",
+  "description": "3D 霓虹开放都市驾驶、闭环飞跃、下车战 BOSS 与小初高全科知识闯关游戏",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#090318",
+  "theme_color": "#0a041a"
+}

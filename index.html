@@ -645,14 +645,14 @@
     const SIGNATURE_CHECKPOINTS = [
       { x: -28, y: 0.2, z: 84, name: 'CBD 穿楼隧道拱门' },
       { x: 320, y: 0.65, z: 0, name: '东江霓虹斜拉大桥' },
-      { x: 565, y: 0.2, z: -155, name: '极限飞跃公园闭环赛道' },
+      { x: 565, y: 0.2, z: -102, name: '极限飞跃公园起跳跑道' },
       { x: -84, y: 10.5, z: -84, name: 'CBD 二楼观景屋顶 (高层)' }, // Upper #1
       { x: 0, y: 0.2, z: -610, name: '云岭起伏山地观景口' },
       { x: -640, y: 0.2, z: 0, name: '风吹碧绿大草原风电站' },
-      { x: 0, y: 0.2, z: 600, name: '田园水乡乡村大风车' },
+      { x: 0, y: 0.2, z: 600, name: '田园水乡乡村大道' },
       { x: 46, y: 12.0, z: 46, name: '立体高架高速枢纽 (高层)' }, // Upper #2
-      { x: 640, y: 0.2, z: 600, name: '跨河科创集装箱港' },
-      { x: 0, y: 0.2, z: 320, name: '南湾跨河斜拉大桥' }
+      { x: 640, y: 0.2, z: 580, name: '跨河科创港口大道' },
+      { x: 0, y: 0.65, z: 320, name: '南湾跨河斜拉大桥' }
     ];
 
     const STORY_CAMPAIGNS = [
@@ -883,8 +883,10 @@
 
     function getTerrainHeight(x, z) {
       if (z > -370) return 0;
-      if (Math.abs(x) < 26 || Math.abs(x - 46) < 22) return 0;
-      const dz = Math.min(1, (-370 - z) / 140), distRoad = Math.min(1, (Math.abs(x) - 26) / 55);
+      // Keep highway, skyway exit apron, and mountain observatory access road flat & unobstructed!
+      if (Math.abs(x) < 28 || (x > 22 && x < 92 && z > -585 && z < -435)) return 0;
+      if (x > -150 && x < 10 && z > -660 && z < -620) return 0;
+      const dz = Math.min(1, (-370 - z) / 140), distRoad = Math.min(1, (Math.abs(x) - 28) / 55);
       return Math.max(0, ((Math.sin(x * 0.011) * Math.cos(z * 0.012) * 0.5 + 0.5) * 28 + Math.sin(x * 0.024 + z * 0.02) * 4) * dz * distRoad);
     }
 
@@ -1313,8 +1315,10 @@
         seed++;
         const cx = (gx + 0.5) * CBD_BLOCK, cz = (gz + 0.5) * CBD_BLOCK;
         // Leave clear runway in front of Drive-Up Rooftop (-84, -84 -> keep (-84, -28) clear!)
+        // Reserve clear aprons for Drive-Up Rooftop, Enterable Rooms, Drive-Through Tunnel, and CBD Skyway Ramp (x=60, z=110..200)!
         if ((gx === -1 && gz === -1) || (gx === -3 && gz === 0) || (gx === -2 && gz === -2) || (gx === -2 && gz === -1) || (gx === -1 && gz === 1)) continue;
-        if (Math.abs(cx - 46) < 28 || Math.abs(cz - 46) < 28) continue;
+        if (Math.abs(cx - 46) < 34 || Math.abs(cz - 46) < 34) continue;
+        if (cx > 25 && cx < 95 && cz > 90 && cz < 210) continue;
         addSculptedBuilding(cx, cz, 14.5, 26 + seededRand(seed * 7) * 40, seed, 'CBD');
       }
 
@@ -1328,9 +1332,19 @@
         dummy.position.set(px, py + 2.2, pz); dummy.updateMatrix(); pineTrunks.push(dummy.matrix.clone());
         dummy.position.set(px, py + 7.5, pz); dummy.updateMatrix(); pineLeaves.push(dummy.matrix.clone());
       }
+      // Paved connecting access road from Park East Highway (565, 0) straight North to Park Stunt Arena & Mountain Observatory spur!
+      const parkAccess = new THREE.Mesh(new THREE.PlaneGeometry(18, 105), new THREE.MeshLambertMaterial({ map: makeRoadTexture('city') }));
+      parkAccess.rotation.x = -Math.PI / 2; parkAccess.position.set(565, 0.17, -48); cityGroup.add(parkAccess);
+      const mtnSpur = new THREE.Mesh(new THREE.PlaneGeometry(18, 120), new THREE.MeshLambertMaterial({ map: makeRoadTexture('city') }));
+      mtnSpur.rotation.x = -Math.PI / 2; mtnSpur.rotation.z = Math.PI / 2; mtnSpur.position.set(-58, 0.17, -640); cityGroup.add(mtnSpur);
+
       for (let i = 0; i < 30; i++) {
         const px = 410 + seededRand(i * 23) * 440, pz = (seededRand(i * 29) - 0.5) * 420;
-        if (Math.hypot(px - 565, pz + 155) < 82 || Math.abs(px - 640) < 26 || Math.abs(pz) < 26 || Math.abs(pz - 46) < 24) continue;
+        // Clear stunt arena + stunt access road + park skyway exit (x=460..565, z=30..90) + club driveway!
+        if (Math.hypot(px - 565, pz + 155) < 92 || (Math.abs(px - 565) < 22 && pz > -155 && pz < 15)) continue;
+        if (px > 450 && px < 570 && pz > 28 && pz < 92) continue;
+        if (Math.hypot(px - 745, pz + 90) < 28) continue;
+        if (Math.abs(px - 640) < 28 || Math.abs(pz) < 28 || Math.abs(pz - 46) < 28) continue;
         dummy.position.set(px, 2.5, pz); dummy.updateMatrix(); parkTrunks.push(dummy.matrix.clone());
         dummy.position.set(px, 6.8, pz); dummy.updateMatrix(); parkCrowns.push(dummy.matrix.clone());
       }
@@ -2083,7 +2097,27 @@
         cv.x += -Math.sin(cv.angle) * cv.speed * dt; cv.z += -Math.cos(cv.angle) * cv.speed * dt;
         if (cv.x > 840) cv.x = -840; if (cv.x < -840) cv.x = 840;
         if (cv.z > 840) cv.z = -840; if (cv.z < -840) cv.z = 840;
-        cv.mesh.position.set(cv.x, getTerrainHeight(cv.x, cv.z) + 0.2, cv.z);
+        const cvY = getTerrainHeight(cv.x, cv.z) + 0.2;
+        cv.mesh.position.set(cv.x, cvY, cv.z);
+
+        // SOLID collision with Player Car or On-Foot Hero (never phase through vehicles!)
+        if (gameState === 'playing') {
+          const tgt = onFoot ? hero : player;
+          const minSep = onFoot ? 3.2 : 4.3;
+          if (Math.abs(tgt.y - cvY) < 2.6) {
+            const dx = tgt.x - cv.x, dz = tgt.z - cv.z, d = Math.hypot(dx, dz);
+            if (d < minSep && d > 0.001) {
+              const nx = dx / d, nz = dz / d, push = (minSep - d) + 0.15;
+              tgt.x += nx * push; tgt.z += nz * push;
+              if (!onFoot) {
+                player.vx = player.vx * 0.45 + nx * 10;
+                player.vz = player.vz * 0.45 + nz * 10;
+                emitParticles((player.x + cv.x) * 0.5, player.y + 1.0, (player.z + cv.z) * 0.5, 0xfde047, 5, 10);
+                Sound.playTone(150, 55, 0.12, 'sawtooth', 0.09);
+              }
+            }
+          }
+        }
       }
     }
 
@@ -2111,32 +2145,39 @@
       let activeDeckName = null, onDriveUpRamp = false;
 
       if (onFoot) {
-        // --- ON-FOOT HERO MOVEMENT (Ultra-Agile for BOSS Fights!) ---
-        const moveSpd = input.drift ? 32 : 21;
-        let mx = 0, mz = 0;
-        if (input.gas) mz -= 1;
-        if (input.brake) mz += 1;
-        if (input.left) mx -= 1;
-        if (input.right) mx += 1;
-        if (Math.abs(input.steerAxis) > 0.1) mx = input.steerAxis;
-        if (Math.abs(input.steerY) > 0.1) mz = input.steerY;
+        // --- ON-FOOT HERO MOVEMENT (Gentle, Non-Spinning Adjustable Turn Rate!) ---
+        const moveSpd = input.drift ? 30 : 19;
+        let turnRaw = 0;
+        if (input.left) turnRaw = -1;
+        if (input.right) turnRaw = 1;
+        if (Math.abs(input.steerAxis) > 0.08) turnRaw = input.steerAxis;
+        const curvedTurn = Math.sign(turnRaw) * Math.pow(Math.abs(turnRaw), 1.35);
+        // Smooth, comfortable yaw rotation (scaled by user's sensitivity slider, zero dizzy spin!)
+        hero.angle -= curvedTurn * 1.45 * steerSensitivity * dt;
 
-        if (mx !== 0 || mz !== 0) {
-          const len = Math.hypot(mx, mz); mx /= len; mz /= len;
-          // Move relative to current camera yaw
-          const camYaw = hero.angle;
-          const worldDx = mx * Math.cos(camYaw) + mz * Math.sin(camYaw);
-          const worldDz = -mx * Math.sin(camYaw) + mz * Math.cos(camYaw);
-          hero.x += worldDx * moveSpd * dt;
-          hero.z += worldDz * moveSpd * dt;
-          if (!boss.active) hero.angle = Math.atan2(-worldDx, -worldDz);
-          hero.phase += dt * 12;
-          hero.legL.rotation.x = Math.sin(hero.phase) * 0.65;
-          hero.legR.rotation.x = -Math.sin(hero.phase) * 0.65;
+        let fwdMove = 0;
+        if (input.gas) fwdMove += 1;
+        if (input.brake) fwdMove -= 1;
+        if (Math.abs(input.steerY) > 0.15) fwdMove -= input.steerY;
+
+        const hFwdX = -Math.sin(hero.angle), hFwdZ = -Math.cos(hero.angle);
+        if (Math.abs(fwdMove) > 0.05) {
+          const clampedFwd = Math.max(-1, Math.min(1, fwdMove));
+          hero.x += hFwdX * clampedFwd * moveSpd * dt;
+          hero.z += hFwdZ * clampedFwd * moveSpd * dt;
+          hero.phase += dt * 11;
+          hero.legL.rotation.x = Math.sin(hero.phase) * 0.6;
+          hero.legR.rotation.x = -Math.sin(hero.phase) * 0.6;
         }
-        // Jump on foot!
-        const surfY = getTerrainHeight(hero.x, hero.z) + 0.2;
-        if (input.nitro && hero.y <= surfY + 0.2 && hero.vy <= 0) { hero.vy = 14; Sound.playTone(320, 620, 0.12, 'sine', 0.1); }
+        // Jump & Rooftop/Deck support on foot!
+        let surfY = getTerrainHeight(hero.x, hero.z) + 0.2;
+        for (let i = 0; i < drivableDecks.length; i++) {
+          const dk = drivableDecks[i];
+          if (hero.x >= dk.minX && hero.x <= dk.maxX && hero.z >= dk.minZ && hero.z <= dk.maxZ && hero.y >= dk.y - 2.5) {
+            if (dk.y > surfY) surfY = dk.y;
+          }
+        }
+        if (input.nitro && hero.y <= surfY + 0.25 && hero.vy <= 0) { hero.vy = 14.5; Sound.playTone(320, 620, 0.12, 'sine', 0.1); }
         if (hero.y > surfY || hero.vy > 0) {
           hero.vy -= 32 * dt; hero.y += hero.vy * dt;
           if (hero.y <= surfY) { hero.y = surfY; hero.vy = 0; }
@@ -2145,7 +2186,7 @@
         resolveWorldCollisions(hero, 1.0, hero.y, false);
         hero.mesh.position.set(hero.x, hero.y, hero.z);
         hero.mesh.rotation.y = hero.angle;
-        speedNumEl.textContent = (mx !== 0 || mz !== 0) ? (input.drift ? '32' : '21') : '0';
+        speedNumEl.textContent = Math.abs(fwdMove) > 0.05 ? (input.drift ? '30' : '19') : '0';
       } else {
         // --- DRIVING MODE ---
         let rawSteer = input.steerAxis; if (input.left) rawSteer = -1; if (input.right) rawSteer = 1;
@@ -2296,8 +2337,21 @@
             bossProjectiles.push({ mesh: orb, x: boss.x, z: boss.z, vx: (dx / dist) * 52, vz: (dz / dist) * 52, life: 3.0 });
           }
         }
-        boss.mesh.position.set(boss.x, getTerrainHeight(boss.x, boss.z) + 0.2, boss.z);
+        const bossY = getTerrainHeight(boss.x, boss.z) + 0.2;
+        boss.mesh.position.set(boss.x, bossY, boss.z);
         boss.mesh.rotation.y = boss.angle;
+        // Solid collision with BOSS hull (never clip through BOSS!)
+        const bMinSep = onFoot ? 7.2 : 8.5;
+        if (Math.abs(actor.y - bossY) < 4.5 && dist < bMinSep) {
+          const nx = dx / dist, nz = dz / dist, push = (bMinSep - dist) + 0.2;
+          actor.x += nx * push; actor.z += nz * push;
+          if (!onFoot) { player.vx = nx * 16; player.vz = nz * 16; }
+        }
+      }
+      // Solid collision between On-Foot Hero and Parked Player Car
+      if (onFoot && Math.abs(hero.y - player.y) < 2.2) {
+        const pdx = hero.x - player.x, pdz = hero.z - player.z, pd = Math.hypot(pdx, pdz);
+        if (pd < 3.1 && pd > 0.001) { hero.x = player.x + (pdx / pd) * 3.1; hero.z = player.z + (pdz / pd) * 3.1; }
       }
 
       for (let i = bossProjectiles.length - 1; i >= 0; i--) {
